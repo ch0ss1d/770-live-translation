@@ -20,3 +20,9 @@ comparisons/
 recordings/
 # The only distributable audio is the generated demo
 !dist/example.mp3
+build/
+
+.cloudflare/
+.cf/
+
+.openai/

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Listen to one farbrengen and compare two transcripts or translations privately on your device.">
+  <title>Farbrengen Lab · Compare engines</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand"><img width="37" height="37" src="mark.svg" alt="">Farbrengen Lab</div>
+  <nav><button id="terms"><i data-i="book"></i>Glossary</button><span class="line"></span><button id="help" aria-label="How it works"><i data-i="help"></i><span>How it works</span></button></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro flex">
+    <div><h1>Compare engines</h1><p>Review transcripts and translations of the same farbrengen side by side.</p></div>
+    <div class="private"><i data-i="shield"></i> Audio stays on this device</div>
+  </div>
+  <input type="file" id="file" hidden accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.wav,.webm,.ogg,.flac,.aac,.mp4">
+  <section id="drop" aria-label="Upload a recording">
+    <div class="waves" aria-hidden="true" id="waves"></div>
+    <div class="dropcontent">
+      <h2>Drop your recording here</h2>
+      <p>MP3, M4A, WAV, WebM or MP4 <span>·</span> Up to 100 MB</p>
+      <div class="actions"><button class="primary" id="browse"><i data-i="upload"></i>Choose file</button>
+        <button id="sample" class="outline"><i data-i="play"></i>Try sample</button></div>
+    </div>
+  </section>
+  <div id="alert" hidden class="warning" role="alert"></div>
+  <section class="panel" id="player" aria-label="Audio player" hidden>
+    <div class="flex playerhead"><div class="record"><i data-i="file"></i><div><strong id="filename"></strong><small id="detail"></small></div></div>
+      <button id="remove" class="mini" aria-label="Remove recording" title="Remove recording"><i data-i="x"></i></button></div>
+    <audio id="audio" preload="auto"></audio>
+    <div class="track">
+      <button id="play" class="primary round" aria-label="Play"><i data-i="play"></i></button>
+      <span id="clock">0:00</span>
+      <div class="scrub"><canvas aria-hidden="true" id="wave"></canvas><input type="range" id="seek" min="0" max="1" value="0" step=".01" aria-label="Seek in recording"></div>
+      <span id="length"></span>
+      <button class="speed" id="speed" title="Playback speed" aria-label="Playback speed">1×</button>
+    </div>
+    <div class="options">
+      <label>Start at <input type="text" id="start" aria-label="Start time in minutes and seconds" value="0:00" maxlength="8" spellcheck="false"></label>
+      <button class="link" id="here">Use playhead</button>
+      <label>Clip length <select id="clip"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option><option value="0">To end</option></select></label>
+      <span id="bounds"></span>
+    </div>
+  </section>
+
+  <section id="work" aria-label="Engine comparison">
+    <div class="controls flex">
+      <div class="modes" role="group" aria-label="Comparison type">
+        <button id="asr" aria-pressed="true"><i data-i="audio"></i>Transcription</button>
+        <button id="mt" aria-pressed="false"><i data-i="language"></i>Translation</button>
+      </div>
+      <div class="languages"><label><span id="fromlabel">Spoken language</span><select id="lang" aria-label="Spoken language"><option value="yi">Yiddish</option><option value="he">Hebrew</option><option value="en">English</option></select></label>
+        <label id="to" hidden>To <select id="target" aria-label="Target language"></select></label>
+      </div>
+    </div>
+
+    <section id="source" class="panel" hidden>
+      <div class="flex"><label for="sourceText">Shared transcript</label><div id="use" class="choices"></div></div>
+      <textarea rows="3" dir="auto" id="sourceText" maxlength="16000" placeholder="Paste or type a transcript, or use one from Transcription. Both engines will receive the same text."></textarea>
+      <div class="flex sourcefoot"><label class="check"><input type="checkbox" id="protect" checked>Protect glossary terms</label><span id="matches"></span></div>
+      <div id="hints"></div>
+    </section>
+    <div class="columns" id="slots"></div>
+    <div class="run flex">
+      <div class="size"><i data-i="download"></i><div><strong id="size"></strong><span id="note"></span></div></div>
+      <button id="run" class="primary"><i data-i="compare"></i>Run comparison</button>
+    </div>
+    <section id="review" hidden>
+      <div class="flex tools"><h2>Review results</h2><div class="choices"><label class="check"><input type="checkbox" id="diff" checked>Highlight differences</label><button id="export" class="outline"><i data-i="download"></i>Export</button></div></div>
+      <div id="summary" class="columns"></div>
+      <div id="results"></div>
+      <div class="panel verdict" id="verdict">
+        <div class="flex"><strong>Which result is more faithful?</strong><div id="voting" class="choices"></div></div>
+        <textarea maxlength="3000" rows="2" id="notes" placeholder="Note a missed phrase, a correction, or a passage to check with a mashpia…" aria-label="Review notes" dir="auto"></textarea>
+      </div>
+    </section>
+  </section>
+  <footer><span>Farbrengen Lab</span><span>Yiddish <b>·</b> Hebrew <b>·</b> English</span></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="flex modalhead"><h2 id="dialogTitle"></h2><button id="close" class="mini" aria-label="Close"><i data-i="x"></i></button></div><div id="inside"></div></dialog>
+<div role="status" id="toast" hidden></div>
+</body>
+</html>

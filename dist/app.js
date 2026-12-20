@@ -1,0 +1,473 @@
+import {models,languages,glossary,parts,windows,textSegments,time,stamp,differences} from './core.mjs'
+const $=id=>document.getElementById(id)
+const icons={
+ book:'M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15',
+ help:'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0 M9 9a3 3 0 1 1 5.1 2.1C13 12 12 12 12 14 M12 17h.01',
+ shield:'M12 2 3.8 5.5v6c0 5.5 4.7 9.2 8.2 10.5 3.5-1.3 8.2-5 8.2-10.5v-6L12 2ZM8.5 11.5l2.4 2.4 4.6-4.6',
+ upload:'M12 16V3m-5 5 5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+ play:'M6 4.8a1 1 0 0 1 1.6-.9l12 7.2a1.1 1.1 0 0 1 0 1.8l-12 7.2a1 1 0 0 1-1.6-.9Z',
+ pause:'M8 5v14m8-14v14',x:'M6 6l12 12M18 6 6 18',
+ audio:'M3 10v4m4.5-8v12M12 3v18m4.5-14v10m4.5-7v4',
+ language:'M2 5h12M8 2v3m3 0c-.4 6-3.7 10-9 13M5 9c1.5 2.5 3 4.4 6 6m1 6 5-12 5 12m-8.5-4h7',
+ compare:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16M6.5 9h2m7 0h2m-11 4h2m7 0h2',
+ download:'M12 3v13m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+ file:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M8 13v3m4-5v7m4-5v3',
+ box:'M12 3 3 8v9l9 5 9-5V8l-9-5Zm0 19v-9L3 8m9 5 9-5m-4.5 2.5-9-5',
+ copy:'M9 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2ZM4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1',
+ stop:'M6 6h12v12H6Z',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2'
+}
+const icon=(name,s=18)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="'+(['play','stop'].includes(name)?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(name==='pause'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
+for(const i of document.querySelectorAll('[data-i]'))i.outerHTML=icon(i.dataset.i)
+function make(tag,cls='',text=''){const el=document.createElement(tag);el.className=cls;el.textContent=text;return el}
+function btn(label,cls,fn){const b=make('button',cls,label);b.onclick=fn;return b}
+function option(value,label){return new Option(label,value)}
+function svgWave(){
+ const width=$('drop').clientWidth
+ const edge=Math.max(22,(width-345)*.5)
+ let bars=''
+ for(let side=0;side<2;side++){
+  for(let i=0;i<edge;i+=6){
+   const x=i/edge
+   const amp=(.18+.52*Math.sin(x*9+side+.3)**2+.26*Math.cos(x*21)**2)*(.48+.55*Math.sin(21*i+side)**2)
+   const h=(6+amp*144)*(width<525?.45:1)
+   const o=(.36+.5*amp)*(1-x**2.6)
+   bars+='<rect x="'+(side?width-i-3:i)+'" y="'+(115-h/2)+'" width="3" rx="1.5" height="'+h+'" opacity="'+o+'" fill="'+(side?'#28b6bc':'#7962eb')+'"/>'
+  }
+ }
+ $('waves').innerHTML='<svg viewBox="0 0 '+width+' 230" preserveAspectRatio="none">'+bars+'</svg>'
+}
+svgWave()
+const letters=['A','B']
+let mode='asr',track=null,task=null,loading=false,toastTimer
+const audio=$('audio')
+const activeKeys={asr:['tiny','base'],mt:['m2m','nllb']}
+let runs=[],drafts={asr:['',''],mt:['','']},sourceTiming=null,sourceName='Manual'
+const sampleText='What does it mean to make a home for God in this world? Think of the dollar you set aside this morning for charity. You took something physical, and used it to help someone else.'
+let selected=()=>activeKeys[mode]
+const language=()=>$('lang').value
+function announce(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3400)}
+function warn(message=''){$('alert').textContent=message;$('alert').hidden=!message;if(message)$('alert').scrollIntoView({block:'nearest'})}
+function modal(title){$('dialogTitle').textContent=title;$('inside').replaceChildren();if(!$('dialog').open)$('dialog').showModal();$('dialog').scrollTop=0;return $('inside')}
+$('close').onclick=()=>$('dialog').close()
+$('dialog').onclick=e=>{if(e.target===$('dialog')&&e.clientX<$('dialog').getBoundingClientRect().left)$('dialog').close()}
+$('terms').onclick=()=>{
+ const area=modal('Chassidus glossary')
+ area.append(make('p','','With protection on, exact matches in the shared transcript use these preferred renderings. Review the meaning and grammar in context.'))
+ const field=make('input');field.type='text';field.placeholder='Find a term in any language';field.setAttribute('aria-label','Search glossary')
+ const list=make('div')
+ area.append(field,list)
+ field.oninput=()=>{
+  list.replaceChildren()
+  for(const entry of glossary){
+   if(!JSON.stringify(entry).toLowerCase().includes(field.value.toLowerCase().trim()))continue
+   const row=make('div','entry')
+   row.append(make('strong','',entry.en),make('p','',entry.meaning))
+   const forms=make('div')
+   for(const lang of ['he','yi']){forms.append(make('small','',languages[lang]+' '),make('bdi','',entry[lang]),'   ')}
+   row.append(forms);list.append(row)
+  }
+  if(!list.children.length)list.append(make('p','','No matching terms.'))
+ }
+ field.oninput()
+}
+$('help').onclick=()=>{
+ const area=modal('How it works')
+ area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. For a language switch, move the playhead, choose Use playhead and compare that passage separately.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to listen again. Highlights show wording differences, not errors.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection replaces exact terms with reviewed wording and translates surrounding pieces separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
+ for(const m of Object.values(models).filter(m=>m.id)){const a=make('a','',m.name);a.href='https://huggingface.co/'+m.id;a.target='_blank';a.rel='noopener noreferrer';area.append(a,'  ')}
+}
+function requestRemove(then){
+ if(!runs.length&&!$('sourceText').value.trim()&&!Object.values(drafts).flat().some(Boolean))return then()
+ const area=modal('Clear this comparison?')
+ area.append(make('p','','Removing the recording also clears your drafts, results and notes in this tab. Export anything you want to keep first.'))
+ const tools=make('div','actions')
+ tools.append(btn('Cancel','outline',()=>$('dialog').close()),btn('Clear comparison','primary',()=>{$('dialog').close();then()}))
+ area.append(tools)
+}
+function clean(){
+ audio.pause();audio.removeAttribute('src');audio.load()
+ if(track)URL.revokeObjectURL(track.url)
+ track=null;runs=[];drafts={asr:['',''],mt:['','']};$('sourceText').value='';sourceName='Manual';sourceTiming=null
+ $('start').value='0:00';$('clip').value='60';$('drop').hidden=false;$('player').hidden=true;$('speed').textContent='1×'
+ $('wave').getContext('2d').clearRect(0,0,$('wave').width,$('wave').height)
+ warn();svgWave()
+}
+$('remove').onclick=()=>requestRemove(()=>{clean();switchMode('asr')})
+function pick(){if(!loading&&!task)$('file').click()}
+$('drop').onclick=e=>{if(!e.target.closest('button'))pick()}
+$('browse').onclick=pick
+$('file').onchange=e=>{const f=e.target.files[0];if(f)requestRemove(()=>loadFile(f));e.target.value=''}
+$('sample').onclick=()=>requestRemove(()=>loadFile(null))
+for(const name of ['dragenter','dragover','dragleave','drop'])$('drop').addEventListener(name,e=>{
+ e.preventDefault();$('drop').classList.toggle('drag',name==='dragenter'||name==='dragover')
+ if(name==='drop'&&e.dataTransfer.files[0]&&!loading&&!task){const f=e.dataTransfer.files[0];requestRemove(()=>loadFile(f))}
+})
+window.addEventListener('dragover',e=>e.preventDefault())
+window.addEventListener('drop',e=>e.preventDefault())
+async function loadFile(file){
+ if(loading||task)return
+ if(file&&file.size>100*1024*1024)return warn('Choose a recording under 100 MB. A short excerpt is ideal for this test.')
+ loading=true;warn();lock();$('browse').textContent='Reading audio…'
+ try{
+  if(!file){const r=await fetch('example.mp3');if(!r.ok)throw Error('Could not load sample');file=await r.blob()}
+  const example=!file.name
+  const ctx=new OfflineAudioContext(1,1,16000)
+  const decoded=await ctx.decodeAudioData(await file.arrayBuffer())
+  if(!decoded.duration||decoded.duration<.2)throw Error('Too short')
+  const pcm=new Float32Array(decoded.length)
+  for(let ch=0;ch<decoded.numberOfChannels;ch++){
+   const data=decoded.getChannelData(ch)
+   for(let i=0;i<pcm.length;i++)pcm[i]+=data[i]/decoded.numberOfChannels
+  }
+  clean()
+  track={url:URL.createObjectURL(file),pcm,duration:decoded.duration,name:example?'Making a home for Hashem':file.name,example}
+  audio.src=track.url;audio.playbackRate=1
+  $('seek').max=track.duration;$('seek').value=0;$('clock').textContent='0:00';$('length').textContent=stamp(track.duration)
+  $('filename').textContent=track.name;$('detail').textContent=example?'Synthetic English sample · 10 seconds':'Local recording · '+(file.size/1048576).toFixed(1)+' MB'
+  if(example){$('lang').value='en';$('sourceText').value=sampleText;sourceName='Sample script';sourceTiming=[{text:sampleText,start:0,end:track.duration}]}
+  $('player').hidden=false;$('drop').hidden=true;peakData();draw();targets();switchMode('asr')
+ }catch(e){warn('This file could not be decoded. Try a shorter clip in MP3, WAV or M4A format that plays in your browser.')}
+ finally{loading=false;$('browse').innerHTML=icon('upload')+'Choose file';lock()}
+}
+function peakData(){
+ const arr=track.pcm
+ track.peaks=Array.from({length:850},(_,idx)=>{
+  let max=0
+  for(let j=Math.floor(idx*arr.length/850);j<Math.floor((idx+1)*arr.length/850);j+=4)max=Math.max(max,Math.abs(arr[j]))
+  return max
+ })
+}
+function interval(){
+ if(!track)return null
+ const start=time($('start').value),len=Number($('clip').value)
+ if(!(start>=0&&start<track.duration))return null
+ return {start,end:len?Math.min(start+len,track.duration):track.duration}
+}
+function draw(){
+ if(!track)return
+ const canvas=$('wave'),w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1)
+ canvas.width=w*dpr;canvas.height=h*dpr
+ const c=canvas.getContext('2d');c.scale(dpr,dpr)
+ const clip=interval(),s=w/track.duration
+ if(clip){c.fillStyle='#f4f1ff';c.fillRect(clip.start*s,0,(clip.end-clip.start)*s,h)}
+ const scale=Math.max(...track.peaks,.01)
+ for(let i=0;i<w;i+=4){
+  const extent=Math.max(1,Math.sqrt(track.peaks[Math.floor(i/w*850)]/scale)*(h/2-3))
+  c.fillStyle=i<audio.currentTime*s?'#533ad9':clip&&i>=clip.start*s&&i<=clip.end*s?'#9992e3':'#c6ccdb'
+  c.fillRect(i,h/2-extent,2.5,extent*2)
+ }
+ c.fillStyle='#4531bc';c.fillRect(audio.currentTime*s,0,1.5,h)
+}
+window.addEventListener('resize',()=>track?draw():svgWave())
+async function play(){try{await audio.play()}catch{warn('Playback was blocked. Use the play control or try another format.')}}
+$('play').onclick=()=>audio.paused?play():audio.pause()
+audio.onplay=()=>{$('play').innerHTML=icon('pause');$('play').ariaLabel='Pause'}
+audio.onpause=()=>{$('play').innerHTML=icon('play');$('play').ariaLabel='Play'}
+$('speed').onclick=()=>{const all=[1,1.25,1.5,2,.75,.5];audio.playbackRate=all[(all.indexOf(audio.playbackRate)+1)%all.length];$('speed').textContent=audio.playbackRate+'×'}
+$('seek').oninput=()=>{audio.currentTime=+$('seek').value;draw()}
+audio.ontimeupdate=()=>{
+ if(!track)return
+ $('clock').textContent=stamp(audio.currentTime);$('seek').value=audio.currentTime;draw()
+ for(const el of $('results').children)el.classList.toggle('active',audio.currentTime>=Number(el.dataset.start)&&audio.currentTime<Number(el.dataset.end))
+}
+$('here').onclick=()=>{$('start').value=stamp(audio.currentTime);changeRange()}
+function changeRange(){warn();update();draw()}
+$('start').onchange=()=>{const t=time($('start').value);if(Number.isFinite(t))$('start').value=stamp(t);changeRange()}
+$('clip').onchange=changeRange
+function targets(){
+ const keep=$('target').value
+ $('target').replaceChildren(...['en','he','yi'].filter(k=>k!==language()).map(k=>option(k,languages[k])))
+ if(keep&&keep!==language())$('target').value=keep
+ if(language()!=='yi')activeKeys.asr=activeKeys.asr.map((k,i)=>k==='ivrit'?(activeKeys.asr[1-i]==='base'?'tiny':'base'):k)
+}
+function switchMode(key){
+ if(task)return
+ mode=key;warn()
+ for(const k of ['asr','mt'])$(k).setAttribute('aria-pressed',String(k===key))
+ $('source').hidden=$('to').hidden=mode!=='mt'
+ $('fromlabel').textContent=mode==='asr'?'Spoken language':'From'
+ $('lang').ariaLabel=mode==='asr'?'Spoken language':'Source language'
+ renderSlots();update();lock()
+}
+$('asr').onclick=()=>switchMode('asr')
+$('mt').onclick=()=>switchMode('mt')
+$('lang').onchange=()=>{targets();switchMode(mode)}
+$('target').onchange=()=>update()
+$('protect').onchange=()=>update()
+$('sourceText').oninput=()=>{
+ const lines=$('sourceText').value.split(/\r?\n/).map(t=>t.trim())
+ sourceTiming=sourceTiming?.length===lines.length&&lines.every(t=>t&&t.length<=300)
+   ?sourceTiming.map((seg,i)=>({...seg,text:lines[i]})):null
+ sourceName='Edited text';refreshSource();renderReview()
+}
+function renderSlots(){
+ $('slots').replaceChildren()
+ selected().forEach((key,i)=>{
+  const model=models[key]
+  const slot=make('section','slot panel'),head=make('div','head'),label=make('label'),sel=make('select')
+  sel.setAttribute('aria-label','Engine '+letters[i])
+  for(const [k,m] of Object.entries(models))if((!m.kind||m.kind===mode)&&(!m.only||m.only===language()))sel.add(option(k,m.name))
+  sel.value=key
+  sel.onchange=()=>{
+   if(sel.value!=='import'&&sel.value===selected()[1-i])selected()[1-i]=key
+   selected()[i]=sel.value;renderSlots();update()
+  }
+  label.append(sel);head.append(make('span','badge '+(i?'b':'a'),letters[i]),label)
+  slot.append(head,make('p','',model.detail))
+  if(key==='import'){
+   const t=make('textarea');t.rows=3;t.dir='auto';t.value=drafts[mode][i];t.maxLength=30000;t.placeholder='Paste text here. Use a new line for each segment.';t.ariaLabel='Imported result '+letters[i]
+   t.oninput=()=>{drafts[mode][i]=t.value;renderReview()};slot.append(t)
+  }else{
+   const meta=make('div','meta')
+   meta.innerHTML=icon('box',16)+'~'+model.mb+' MB<span class="sep"></span><span class="extra">'+(model.only?'Yiddish only':mode==='mt'?'Translation':'Multilingual')+'</span>'
+   slot.append(meta)
+  }
+  $('slots').append(slot)
+ })
+}
+function setSource(run,i){
+ const arr=run.segments.map((seg,k)=>({...seg,text:run.outputs[i].lines[k]||''})).filter(seg=>seg.text)
+ if(!arr.length)return announce('There is no recognized speech to use yet.')
+ sourceTiming=arr;sourceName=models[run.keys[i]].name+' · '+letters[i]
+ $('sourceText').value=arr.map(seg=>seg.text).join('\n')
+ switchMode('mt');$('work').scrollIntoView({block:'start',behavior:'smooth'})
+}
+function refreshSource(){
+ const entries=[...new Set(parts($('sourceText').value).map(p=>p.term).filter(Boolean))]
+ $('matches').textContent=entries.length?entries.length+' glossary '+(entries.length===1?'match':'matches'):''
+ $('hints').replaceChildren()
+ for(const entry of entries){const chip=make('div','chip',entry[$('target').value]);chip.title=entry.meaning;$('hints').append(chip)}
+ $('use').replaceChildren()
+ const latest=runs.find(r=>r.mode==='asr'&&r.lang===language()&&r.segments[0].start===interval()?.start&&r.segments.at(-1).end===interval()?.end)
+ if(latest)latest.outputs.forEach((out,i)=>{if(out.lines.some(Boolean))$('use').append(btn('Use '+letters[i],'smallbtn',()=>setSource(latest,i)))})
+ if(track?.example&&language()==='en')$('use').append(btn('Use sample text','smallbtn',()=>{$('sourceText').value=sampleText;sourceTiming=[{text:sampleText,start:0,end:track.duration}];sourceName='Sample script';update()}))
+}
+function update(){
+ const c=interval()
+ $('bounds').textContent=c?stamp(c.start)+' – '+stamp(c.end):'Enter a valid start time'
+ const mb=selected().reduce((sum,k)=>sum+models[k].mb,0)
+ $('size').textContent=mb?'First download · about '+(mb>=1000?(mb/1000).toFixed(2)+' GB':mb+' MB')+' of models':'Compare pasted results'
+ $('note').textContent=mb?mb>=600?'Use a desktop on Wi-Fi. Models run one at a time.':'Plus browser runtime. Downloaded files can be cached.':'No model download needed.'
+ $('run').innerHTML=icon('compare',19)+(mb?'Run comparison':'Compare text')
+ refreshSource();renderReview()
+}
+function lock(){
+ for(const el of document.querySelectorAll('#slots select,#slots textarea,#lang,#target,#sourceText,#protect,#use button,#start,#clip,#here,#remove,#asr,#mt,#file,#browse,#sample'))el.disabled=!!task||loading
+ $('run').disabled=loading
+}
+function runId(){
+ const range=interval()
+ return JSON.stringify([mode,language(),mode==='mt'?[$('target').value,$('sourceText').value,$('protect').checked,sourceTiming?.map(s=>s.start)]:range,selected(),selected().map((k,i)=>k==='import'?drafts[mode][i]:null)])
+}
+const current=()=>runs.find(r=>r.id===runId())
+function combined(out){return out.lines.filter(t=>t?.trim()).join('\n')}
+function readSegments(){
+ if(mode==='mt'){
+  const s=$('sourceText').value.trim()
+  if(!s)throw Error('Choose a transcript under Transcription or paste the text both engines should translate.')
+  return sourceTiming||textSegments(s)
+ }
+ if(!track){
+  if(selected().every(k=>k==='import'))return [{text:''}]
+  throw Error('Choose an audio file or try the English sample first.')
+ }
+ const clip=interval()
+ if(!clip)throw Error('Set the clip start to a time inside your recording, such as 0:00.')
+ return windows(track.pcm,clip.start,clip.end)
+}
+function importedLines(input,n){
+ if(!input.trim())throw Error('Paste text in each imported result box, or select a model instead.')
+ if(n===1)return [input.trim()]
+ const lines=input.trim().split(/\r?\n/)
+ if(lines.length!==n)throw Error('The clip has '+n+' segments. Provide one line per segment for each pasted result. For a single audio segment choose a shorter clip.')
+ return lines
+}
+function errorText(msg){
+ const more=' Try again in desktop Chrome or Edge, or use Paste result.'
+ if(/429|too many requests/i.test(msg.info||''))return 'The model host temporarily limited downloads. Wait a few minutes and retry, or choose Paste result.'
+ if(msg.stage==='runtime')return 'The model runtime could not load. Check your connection to jsDelivr.'+more
+ if(msg.stage==='weights')return 'The model download or setup failed. Check access to Hugging Face and available memory.'+more
+ return 'Model processing stopped. Try a shorter passage or a smaller model.'+more
+}
+function processOne(run,i,job){
+ const key=run.keys[i],out=run.outputs[i]
+ out.state='Loading runtime';renderReview()
+ return new Promise(resolve=>{
+  let worker,timeout,finished=false
+  const finish=(state,error='')=>{
+   if(finished)return
+   finished=true;clearTimeout(timeout);worker?.terminate()
+   out.state=state;out.error=error;out.seconds=+((performance.now()-start)/1000).toFixed(1)
+   job.cancel=null;renderReview();resolve()
+  }
+  const start=performance.now()
+  const arm=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish('Failed','No response for 5 minutes. Try a smaller model or inspect your connection.'),300000)}
+  job.cancel=()=>finish('Stopped')
+  try{
+   worker=new Worker(new URL('./engine.js',import.meta.url),{type:'module'})
+   arm()
+   worker.onerror=event=>{event.preventDefault();finish('Failed','The model worker could not start. Try a current desktop browser.')}
+   worker.onmessage=({data:m})=>{
+    if(finished)return
+    arm()
+    if(m.type==='failure'){out.detail=m.info;finish('Failed',errorText(m));return}
+    if(m.type==='complete'){finish('Complete');return}
+    if(m.type==='download')out.state='Loading model · '+m.mb+' MB'
+    if(m.type==='progress')out.state='Processing '+(m.i+1)+' of '+run.segments.length
+    if(m.type==='line'){out.lines[m.i]=m.text;renderLines(run)}
+    showStatus(run,i)
+   }
+   const payload={segments:run.segments,key,lang:run.lang,target:run.target,protect:run.protect}
+   if(run.mode==='asr'){
+    payload.offset=run.segments[0].start
+    payload.pcm=track.pcm.slice(Math.round(payload.offset*16000),Math.round(run.segments.at(-1).end*16000))
+   }
+   worker.postMessage(payload,payload.pcm?[payload.pcm.buffer]:[])
+  }catch{finish('Failed','Cannot start this model. Try another browser or a smaller clip.')}
+ })
+}
+async function compare(){
+ if(task){task.stopped=true;task.cancel?.();return}
+ warn()
+ let segments,outputs
+ try{
+  segments=readSegments()
+  outputs=selected().map((k,i)=>k==='import'?{state:'Pasted',lines:importedLines(drafts[mode][i],segments.length)}:{state:'Waiting',lines:[]})
+ }catch(e){warn(e.message);return}
+ const id=runId(),existing=current()
+ if(existing&&existing.outputs.every(o=>['Complete','Pasted'].includes(o.state))){
+  const area=modal('Run this comparison again?')
+  area.append(make('p','','This replaces the current results. Your review notes and selection will stay with this comparison.'))
+  area.append(btn('Run again','primary',()=>{$('dialog').close();begin()}));return
+ }
+ await begin()
+ async function begin(){
+  const run={id,mode,lang:language(),keys:[...selected()],target:mode==='mt'?$('target').value:null,protect:mode==='mt'&&$('protect').checked,
+    source:mode==='mt'?sourceName:null,segments,outputs,vote:existing?.vote||'',notes:existing?.notes||'',created:new Date().toISOString()}
+  if(existing)runs=runs.filter(r=>r.id!==id)
+  runs.unshift(run)
+  const job={stopped:false};task=job;lock()
+  $('run').classList.add('stop');$('run').innerHTML=icon('stop')+'Stop'
+  renderReview()
+  $('run').scrollIntoView({block:'nearest'})
+  try{
+   for(let i=0;i<2;i++){
+    if(run.keys[i]==='import')continue
+    if(job.stopped){outputs[i].state='Stopped';continue}
+    if(existing?.outputs[i].state==='Complete'&&existing.outputs.some(o=>o.state==='Failed'||o.state==='Stopped')){outputs[i]=existing.outputs[i];continue}
+    await processOne(run,i,job)
+   }
+  }finally{
+   task=null;$('run').classList.remove('stop');update();lock()
+   if(!job.stopped&&!outputs.some(o=>o.error))announce('Comparison ready')
+   $('review').scrollIntoView({block:'nearest',behavior:'smooth'})
+  }
+ }
+}
+$('run').onclick=compare
+function showStatus(run,i){
+ const box=$('summary').children[i];if(!box)return
+ const out=run.outputs[i],model=models[run.keys[i]],status=box.querySelector('.state')
+ status.classList.toggle('error',!!out.error)
+ status.textContent=out.error||out.state+(out.seconds!=null?' · '+out.seconds+' s including setup':'')
+ const progress=box.querySelector('progress')
+ progress.hidden=!!out.error||['Waiting','Complete','Stopped','Pasted'].includes(out.state)
+ if(out.lines.length)progress.value=out.lines.length/run.segments.length
+ else progress.removeAttribute('value')
+ if(out.error&&out.detail){
+  const more=make('details');more.append(make('summary','','Technical details'),make('small','',out.detail));status.append(more)
+ }
+}
+async function copy(text){
+ try{await navigator.clipboard.writeText(text);announce('Copied to clipboard')}
+ catch{const a=modal('Copy text');const t=make('textarea');t.value=text;t.rows=8;t.dir='auto';a.append(t);t.select()}
+}
+function renderReview(){
+ const run=current()
+ $('review').hidden=!run
+ if(!run)return
+ $('summary').replaceChildren()
+ run.outputs.forEach((out,i)=>{
+  const box=make('div','panel status'),top=make('div','head')
+  top.append(make('span','badge '+(i?'b':'a'),letters[i]),make('strong','',models[run.keys[i]].name))
+  if(combined(out)){
+   const cp=btn('','mini',()=>copy(combined(out)));cp.ariaLabel='Copy result '+letters[i];cp.title=cp.ariaLabel;cp.innerHTML=icon('copy',17);top.append(cp)
+  }
+  const progress=make('progress');progress.ariaLabel='Progress '+letters[i]
+  const msg=make('div','state');msg.setAttribute('role','status')
+  box.append(top,msg,progress)
+  if(mode==='asr'&&combined(out)&&!task)box.append(btn('Translate '+letters[i],'link',()=>setSource(run,i)))
+  $('summary').append(box);showStatus(run,i)
+ })
+ renderLines(run)
+ $('verdict').hidden=!!task||!run.outputs.some(out=>combined(out))
+ $('notes').value=run.notes
+ $('notes').oninput=()=>{run.notes=$('notes').value}
+ $('voting').replaceChildren()
+ for(const choice of ['A','B','Tie','Neither']){
+  const b=btn(choice,'',()=>{
+   run.vote=run.vote===choice?'':choice
+   for(const el of $('voting').children)el.setAttribute('aria-pressed',String(el.textContent===run.vote))
+  })
+  b.setAttribute('aria-pressed',String(choice===run.vote));$('voting').append(b)
+ }
+ $('export').disabled=!!task
+}
+function renderLines(run){
+ $('results').replaceChildren()
+ const [a,b]=run.outputs
+ run.segments.forEach((seg,j)=>{
+  const x=a.lines[j],y=b.lines[j]
+  if(x===undefined&&y===undefined)return
+  const row=make('div','panel row'),timebar=make('div','time')
+  if(seg.start!==undefined&&track){
+   row.dataset.start=seg.start;row.dataset.end=seg.end
+   const listen=btn('','',()=>{audio.currentTime=seg.start;play()});listen.innerHTML=icon('play',12)+stamp(seg.start)+' – '+stamp(seg.end)
+   timebar.append(listen)
+  }else timebar.append(make('small','','Passage '+(j+1)))
+  row.append(timebar)
+  if(run.mode==='mt'){const original=make('p','original',seg.text);original.dir='auto';row.append(original)}
+  const grid=make('div','columns'),diff=x&&y&&$('diff').checked?differences(x,y):null
+  for(let i=0;i<2;i++){
+   const cell=make('div','cell'),line=make('div')
+   cell.append(make('span','badge '+(i?'b':'a'),letters[i]))
+   const value=run.outputs[i].lines[j]
+   if(value){
+    line.dir='auto';line.lang=run.target||run.lang
+    if(!diff)line.textContent=value
+    else{
+     let ix=0
+     for(const w of value.trim().split(/(\s+)/u))line.append(/^\s+$/u.test(w)||!diff[i].has(ix++)?w:make('mark','',w))
+    }
+   }else line.append(make('small','',value===''?'No speech or text returned':run.outputs[i].state))
+   cell.append(line);grid.append(cell)
+  }
+  row.append(grid);$('results').append(row)
+ })
+}
+$('diff').onchange=()=>{if(current())renderLines(current())}
+function save(data,type,ext){
+ const a=make('a'),url=URL.createObjectURL(new Blob([data],{type}))
+ a.href=url;a.download='farbrengen-review.'+ext;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+$('export').onclick=()=>{
+ const area=modal('Export comparisons')
+ area.append(make('p','',runs.length+' comparison'+(runs.length===1?'':'s')+' from this session. Includes text, model names, timing and review notes. The audio stays out of the export.'))
+ const actions=make('div','actions')
+ const data=runs.map(({id,...run})=>({...run,engines:run.keys.map(k=>models[k].id||'manual')}))
+ actions.append(btn('JSON','outline',()=>save(JSON.stringify({recording:track?.name||null,runs:data},null,2),'application/json','json')))
+ actions.append(btn('CSV','outline',()=>{
+  const table=[['Mode','Language','Target','Glossary','Start seconds','End seconds','Source text','Engine A','Status A','Output A','Engine B','Status B','Output B','Preference','Notes']]
+  for(const r of data)r.segments.forEach((s,i)=>table.push([r.mode,r.lang,r.target,r.protect,s.start,s.end,s.text,...r.keys.flatMap((k,j)=>[models[k].name,r.outputs[j].state,r.outputs[j].lines[i]]),r.vote,r.notes]))
+  const safe=v=>'"'+String(v??'').replace(/^\s*[=+@-]/,x=>"'"+x).replaceAll('"','""')+'"'
+  save('\uFEFF'+table.map(row=>row.map(safe).join(',')).join('\r\n'),'text/csv;charset=utf-8','csv')
+ }))
+ actions.append(btn('Readable text','primary',()=>{
+  const text=data.map(r=>[r.mode.toUpperCase()+' · '+languages[r.lang]+(r.target?' / '+languages[r.target]+' · Glossary '+(r.protect?'on':'off'):''),
+   ...r.segments.map((s,i)=>[s.start==null?'Passage '+(i+1):stamp(s.start)+' – '+stamp(s.end),s.text,...r.keys.map((k,j)=>letters[j]+' · '+models[k].name+'\n'+(r.outputs[j].lines[i]??r.outputs[j].state))].filter(Boolean).join('\n\n')),
+   'Preference  '+(r.vote||'Unrated'),r.notes].join('\n\n')).join('\n\n————————\n\n')
+  save(text,'text/plain;charset=utf-8','txt')
+ }))
+ area.append(actions)
+}
+targets();switchMode('asr')

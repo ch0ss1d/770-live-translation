@@ -1,0 +1,37 @@
+# 770 Translation · Farbrengen Lab
+
+[Open the private lab](https://770translation.com). Sign in with the owner’s ChatGPT account. This pilot compares recorded passages. Live streaming and synthesized interpretation are outside this version.
+
+[View the architecture and planned live pipeline](./ARCHITECTURE.md)
+
+## Try a comparison
+
+1. On a desktop browser, choose **Try sample** for an English recording made with speech synthesis, or select a local recording up to 100 MB. Start with a short passage and select the main spoken language. For speakers who switch languages, compare separate clips.
+2. Under **Transcription**, try Whisper Tiny and Whisper Base. The Yiddish specialist is an additional option for Yiddish. Use the same time range for both engines.
+3. For **Translation**, use either result as the shared transcript or type your own. Correct any mistranscribed words first. Pick one target per run. Compare M2M-100 and NLLB-200, then run the other target separately.
+4. Toggle glossary protection to compare the raw models against the glossary-assisted results. The glossary preserves known expressions such as דירה בתחתונים. It translates surrounding fragments separately, which can affect grammar. A fluent reviewer should check the result.
+5. Compare differences and save votes or notes in an export before leaving the page. Local exports can contain sensitive text. Keep them out of version control. **Paste result** can compare outside results or human references without downloading models.
+
+The browser fetches Transformers.js from jsDelivr and model files from Hugging Face. Those hosts receive ordinary download requests. Audio decoding, inference and review happen on your device. The site has no recording upload endpoint and uses no paid inference API. Closing or reloading the page loses unsaved comparisons. Model files may stay in the browser cache. For a first run, allow roughly 120 MB for the two smaller speech models, around 760 MB for the optional Yiddish model, and 1.53 GB for both translators, plus runtime and memory overhead. Downloads may be rate limited. Retry later if necessary.
+
+This is a private evaluation. [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) is for noncommercial research. Review each model’s license before any public or commercial rollout.
+
+## Development
+
+Use the Node version in .node-version, then run the following commands.
+
+```sh
+npm ci
+npm run build
+npm run deploy -- --dry-run
+```
+
+The build runs the tests, packages an explicit list of files from dist inside the Worker, and builds Cloudflare’s deployable output. To exercise the UI alone, serve dist on loopback with a local static server. That development view skips authentication. Never publish dist to a public static host.
+
+The engine registry and terminology rules live in dist/core.mjs. dist/engine.js runs the current adapters in isolated browser workers. Each adapter takes the same ordered segments and emits one line per segment with progress and error events. dist/app.js owns the comparison and export UI. Keep vendor-specific request and language-code mapping in the adapters. Any future remote engine needs explicit user consent and server-side secrets.
+
+## Deployment
+
+The existing Cloudflare Worker is farbrengen-lab-770. Its custom domain is 770translation.com. Workers Builds watches ch0ss1d/770-live-translation on main from the repository root. Build with `npm run build` and deploy with `npm run deploy`. Preview URLs and workers.dev are disabled. Verify the commit and result in Cloudflare under Workers & Pages, farbrengen-lab-770, Builds. Review code before merging into main because it will go live.
+
+cloudflare/worker.mjs gates all application assets. The separately hosted owner-only ChatGPT site runs cloudflare/private-gateway.mjs. It creates a short-lived signed handoff form for the fixed domain. The Worker checks its origin and signature and sets an HTTPS-only, HttpOnly, host-only session cookie valid for up to four hours. Revoking access at the sign-in site alone does not end an existing session immediately. Only a public verification key and the sign-in URL are in cloudflare/verification.json. The private key belongs in the sign-in site’s protected LAB_SIGNING_KEY environment variable. Do not commit credentials or expose that signing service publicly. A push to main updates the Worker only. Gateway changes need a separate private deployment.

@@ -1,0 +1,95 @@
+# 770 Translation architecture
+
+**Current milestone · Private recording comparison**  
+[Open the lab](https://770translation.com) · [Run or deploy the app](./README.md)
+
+One person can review the same passage side by side in English, Hebrew, or Yiddish. The app supports two separate experiments. First, compare what two engines heard. Then give two translators the same corrected transcript to see how well they conveyed the meaning. This keeps a speech recognition error from being mistaken for a translation error.
+
+## 1. How the private site is delivered
+
+```mermaid
+flowchart TD
+  G["Private GitHub repo · main"] -->|Push| B["Cloudflare Workers Builds"]
+  B -->|Test and build, then deploy| W["770translation.com · Cloudflare Worker"]
+  U["Owner's browser"] -->|Open site| W
+  W -->|If signed out| A["Owner-only ChatGPT sign-in site"]
+  A -->|Signed form via browser| W
+  W -->|After verification| L["Farbrengen Lab in the browser"]
+```
+
+- The production Worker is **farbrengen-lab-770**. The GitHub app watches the repository root on main. Its commands are `npm run build` and `npm run deploy`. The domain stays attached to the same Worker across releases.
+- The Worker checks the domain and verifies the session before returning the HTML, scripts, sample recording or other assets. The build embeds only an explicit list of files. No public static bucket, preview URL or workers.dev URL is needed.
+- The separate private sign-in site restricts access to the owner. It signs a time-limited form with a private key. The Worker uses the public key to verify the form, then sets a secure, host-only, HttpOnly cookie for up to four hours. The sign-in site does not receive the recording. The login step does not run ChatGPT on the speech.
+- The gateway is deployed separately from the app. Updating its source in GitHub alone will not publish it. Keep the private key on the sign-in service, keep owner-only access there, and coordinate key rotation with the Worker’s public verification key.
+
+## 2. How a recording becomes a comparison
+
+```mermaid
+flowchart TD
+  F["Local recording or synthetic sample"] --> S["Choose language and clip · 16 kHz mono"]
+  S --> R["Two speech engines · same time ranges"]
+  R --> T["Listen, compare and correct one transcript"]
+  P["Typed or pasted transcript"] --> T
+  T --> G["Select target and optional Chabad glossary"]
+  G --> M["M2M-100 and NLLB-200 · same text"]
+  M --> V["Compare wording, vote and take notes"]
+  V --> E["Download JSON, CSV or text"]
+```
+
+These operations run in the browser. The app runs the engines sequentially in separate web workers to conserve memory. Their results appear side by side. The interface allows pasting an outside result in either column. A review can be exported after transcription alone.
+
+| Stage | Current choices | How to extend |
+| --- | --- | --- |
+| Input | Local browser-decodable audio or video, up to 100 MB | Add another input that produces ordered, timed audio samples |
+| Speech recognition | Whisper Tiny, Whisper Base, optional Yiddish Whisper, pasted output | Add the model to the registry and implement the same segment-to-text interface |
+| Terminology | Optional term matching across three languages | Add reviewed variants and expected wording with regression tests |
+| Translation | M2M-100, NLLB-200, pasted output | Map language codes inside the adapter and emit one result per segment |
+| Evaluation | Synchronized playback, text differences, A/B vote, notes and exports | Compare against human references and track errors by language and term |
+
+**Example.** If a speaker says “Dirah b’Tachtonim,” a correct transcript should preserve דירה בתחתונים. In Chassidus the expression refers to making a home for Hashem in this lower, physical world. The glossary helps keep the phrase intact. It cannot recover an expression the speech model missed. Protecting terms splits the surrounding text into fragments and can affect grammar. Compare both glossary settings and have a knowledgeable speaker review the results.
+
+### Data and dependencies
+
+| Destination | What it receives |
+| --- | --- |
+| Cloudflare | Requests for the application, the signed session handoff and normal request metadata |
+| Private ChatGPT site | Sign-in and session initiation |
+| jsDelivr and Hugging Face | Requests to download the model runtime and weights, including ordinary network metadata |
+| Browser tab | The selected file, decoded samples, transcripts, translations, votes and notes |
+| Local downloads | Exports the reviewer chooses to save, excluding audio |
+
+The app has no server-side recording store or remote inference API. The browser may cache model files. Review data is held in memory and should be exported before leaving. Models can be large and first downloads can be rate limited. NLLB-200 is limited to noncommercial research. Neither an OpenRouter account nor a metered AI service is required.
+
+### Source map
+
+| File | Responsibility |
+| --- | --- |
+| [dist/app.js](./dist/app.js) | File decoding, range selection, scheduling, review and export |
+| [dist/core.mjs](./dist/core.mjs) | Model registry, language codes, segmentation, glossary and word alignment |
+| [dist/engine.js](./dist/engine.js) | Browser inference, progress and output for each segment |
+| [cloudflare/worker.mjs](./cloudflare/worker.mjs) | Domain, signature and session checks, protected assets |
+| [cloudflare/private-gateway.mjs](./cloudflare/private-gateway.mjs) | Separately deployed sign-in handoff |
+| [cloudflare/build.mjs](./cloudflare/build.mjs) | Explicit list of files included in the Worker |
+| [cloudflare.config.ts](./cloudflare.config.ts) | Production Worker and custom domain configuration |
+| [tests/core.test.mjs](./tests/core.test.mjs) | Glossary, segment alignment and access-control checks |
+
+## 3. Proposed live mode · not deployed
+
+```mermaid
+flowchart TD
+  I["Authorized 770 audio feed"] --> C["Timestamped chunks and language changes"]
+  C --> S["Streaming speech recognition"]
+  S --> R["Shared transcript and reviewed terminology"]
+  R --> A["Translation to the first other language"]
+  R --> B["Translation to the second other language"]
+  A --> D["Synchronized captions"]
+  B --> D
+  R -->|Original text| D
+  D -.-> V["Optional spoken interpretation"]
+```
+
+The prototype takes one chosen source language and one target per run. A live system needs a permitted feed, reliable handling of language changes, stable timestamps for partial and corrected captions, and measured end-to-end delay. If someone speaks Yiddish, the intended live output is the Yiddish transcript with Hebrew and English captions. The interface should also allow manual correction of the detected language.
+
+**Recommended next experiment.** Assemble short, permission-cleared excerpts with human transcripts and translations. Include different speakers, a switch between languages, a noisy passage, and a Torah quotation. Compare speech errors, preservation of key terms, meaning and delay separately. Those results should guide the live engine choice. No real-world accuracy claim follows from a synthetic sample.
+
+Before adding any remote engine, decide what audio may leave the device, how long it may be retained, who can view it and what it may cost. Keep provider credentials server-side. A future API router could sit behind a translation adapter. Keep the engines fixed during evaluation so results remain attributable.
