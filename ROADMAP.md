@@ -12,7 +12,7 @@ We matched the YouTube passage to a [second recording of the same speech](https:
 
 | Experiment | What happened | What to test next |
 | --- | --- | --- |
-| Give Whisper Tiny and Whisper Base the same audio | Both missed the references to the Rebbe and Yerushalayim. | Try larger multilingual and language-specific speech models. |
+| Give Whisper Tiny and Whisper Base the same audio | Both missed the references to the Rebbe and Yerushalayim. | See the [larger model comparison](#which-models-should-we-try-first) below. |
 | Give M2M-100 and NLLB-200 the same corrected Hebrew | Both English translations put the rabbi “in our head” or “in our heads.” | Supply the preceding sentences and a reviewed explanation of the phrase. |
 
 This example separates **hearing the words** from **understanding them**. Improving transcription alone would leave the second error in place. One short clip cannot tell us which model will work best across 770.
@@ -41,14 +41,62 @@ For example, a Yiddish speaker would produce a Yiddish transcript alongside Engl
 
 ## Which models should we try first?
 
-| Candidate | Question to answer |
-| --- | --- |
-| [Whisper Large V3](https://huggingface.co/openai/whisper-large-v3) | How well does a larger multilingual model handle mixed-language speech? |
-| [ivrit.ai Hebrew Whisper Large V3](https://huggingface.co/ivrit-ai/whisper-large-v3) | Does Hebrew specialization help with accents, names, and Torah quotations? |
-| [ivrit.ai Yiddish Whisper Large V3](https://huggingface.co/ivrit-ai/yi-whisper-large-v3) | How well does it handle Chassidic Yiddish and embedded Loshon Kodesh? |
-| [ivrit.ai Yiddish Whisper Turbo](https://huggingface.co/ivrit-ai/yi-whisper-large-v3-turbo) | How much faster is it, and which words does it lose? |
+### Same-clip comparison · December 19, 2026
 
-For translation, compare instruction-following models on identical, corrected transcripts. Run each passage first without extra context, then with the same glossary entries and preceding sentences. Give reviewers the outputs without model names so they can judge the wording on its merits.
+**Start with ivrit.ai Hebrew Whisper Large V3 for accuracy testing and Zipformer2 for live caption timing.** The full ivrit.ai model got the travel plans and Yerushalayim right. It dropped **והרבי** and turned the second **לחיים** into **אחד**. The first error changes who is leading the journey. None of the Hebrew runs recovered the complete phrase **והרבי בראשנו**.
+
+We ran eight Hebrew-capable models locally and rescored the two earlier browser results. The two Yiddish tests are discussed separately below. Lower counts mean fewer word insertions, deletions or substitutions against the same 16-word Hebrew reference. A single utterance cannot predict accuracy on other speakers.
+
+| Model and weights | Word edits | What stood out |
+| --- | ---: | --- |
+| [ivrit.ai Hebrew Whisper Large V3](https://huggingface.co/ivrit-ai/whisper-large-v3-ct2) | 2 | Preserved בראשנו but left out who was leading. |
+| [Parakeet TDT 0.6B v3 Hebrew](https://huggingface.co/krut42/voice-parakeet-he-int8) | 5 | Got the opening right. Decoded the complete file in about 0.94 seconds after loading. |
+| [ivrit.ai Hebrew Whisper Large V3 Turbo](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ct2) | 5 | Kept the travel plans but changed the key phrase to מעבר לראשינו. |
+| [Zipformer2 66M Hebrew](https://huggingface.co/thewh1teagle/zipformer2-66m-streaming-he) | 6 | Displayed words early. Lost the closing toast. |
+| [BuzzASR Hebrew](https://huggingface.co/BuzzASR/hebrew) | 8 | Merged words in the opening and garbled the ending. |
+| [Whisper Large V3 Turbo](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo) | 9 | Kept the destination but changed the travel plans. |
+| [Whisper Large V3](https://huggingface.co/Systran/faster-whisper-large-v3) | 10 | Recognized Yerushalayim but missed what the speaker hoped would happen. |
+| [OzLabs Caspi 1.7B](https://huggingface.co/OzLabs/Caspi-1.7B) | 10 | Heard “phenomena” in place of “plans” and lost the toast. |
+| [Whisper Base](https://huggingface.co/onnx-community/whisper-base) · earlier browser run | 15 | Missed the Rebbe and Yerushalayim. |
+| [Whisper Tiny](https://huggingface.co/onnx-community/whisper-tiny) · earlier browser run | 16 | Repeated a fragment and missed both references. |
+
+**Did a prompt help?** We reran both multilingual Whispers and both Hebrew ivrit.ai Whispers with a description of the Hey Teves farbrengen, then with added Chabad terms including הרבי. Neither prompt contained the target phrase. None restored it. On full ivrit.ai, edits rose from 2 to 3 and 4 respectively. Test real preceding speech next. Never silently insert the Rebbe’s name based on context alone.
+
+**Can we show words live?** Zipformer2 produced its first partial caption after 1.58 and 1.71 seconds in two paced replays, both after receiving 1.5 seconds of audio. Parakeet’s processing time starts once the whole file is available. Neither number measures end-to-end translation delay.
+
+**Yiddish still needs its own test.** We also ran [ivrit.ai Yiddish Whisper Large V3](https://huggingface.co/ivrit-ai/yi-whisper-large-v3-ct2) and [ivrit.ai Yiddish Whisper Turbo](https://huggingface.co/ivrit-ai/yi-whisper-large-v3-turbo) ([ONNX version tested](https://huggingface.co/YiddishTools/yi-whisper-large-v3-turbo-ONNX)) with Yiddish selected. This speech is entirely Hebrew, so those two runs only illustrate what can happen if the wrong language is selected. They are excluded from the table.
+
+<details>
+<summary>Audio, decoding and scoring details</summary>
+
+- We reused the exact WAV cut from HaGeula’s recording from the original comparison. The equivalent YouTube moment is linked above. The cut starts 4.400 seconds into HaGeula’s `IMG_2767.mov` and lasts 9.180 seconds, with 146,880 samples of mono 16 kHz 16-bit PCM.
+- WAV SHA-256 `b123b5a64c25b6bf1753adcf859db77b34a228e7e8bf088f39f3e99bf6afead3`. The repository contains no copy of the recording.
+- The reference is a lightly cleaned listening transcript. It smooths a hesitation around בראשנו. A second fluent reviewer should independently check it before a larger study. We normalized Unicode, dropped combining marks, treated punctuation as spaces, split on whitespace and used word-level Levenshtein distance. Spelling differences count. The phrase check requires both words in sequence.
+- The table uses no vocabulary hints. We used CPU INT8, faster-whisper 1.2.1 and CTranslate2 4.9.4 for the four large Whisper comparisons, with Hebrew selected, beam size 5, temperature 0 and voice activity detection off. A separate beam-size-1 check also missed the phrase.
+- Parakeet and Zipformer2 used sherpa-onnx 2.0.4, INT8 and greedy decoding. Zipformer2 received 100 ms chunks at playback speed with trailing silence to flush the decoder. BuzzASR and Caspi used Transformers 4.57.6 on CPU in BF16 with Hebrew selected and greedy decoding. BuzzASR used the model card’s repetition settings. Caspi used qwen-asr 0.0.6 with Hebrew enabled in the local language list.
+- These were offline experiments outside the deployed lab. No hosted speech service received the audio. No paid service was enabled.
+
+</details>
+
+### What to test next
+
+1. **Hebrew.** Keep the full ivrit.ai model as the reference for the next comparison. Test a fast first caption from Zipformer2 or Parakeet followed by a second pass over the completed sentence. Track the time to the first words and to the final correction separately. Count changes a viewer has to reread.
+2. **Yiddish.** Start with a fluent speaker’s transcript of a real Yiddish passage containing Loshon Kodesh. Compare the two ivrit.ai variants with Sofer’s Yiddish beta and 3Yiddish. Score both Yiddish spelling and whether important names and expressions survive. Include speech with no mention of the Rebbe to catch invented mentions.
+3. **Language changes.** Choose examples of Hebrew inside Yiddish and English inside Hebrew. Compare a single multilingual model with switching between specialists. Check for dropped words at each boundary. Keep timestamps and the unedited output from each engine.
+4. **Translation.** Give each translator the same corrected transcript, first alone, then with the same reviewed glossary and preceding sentences. Have fluent reviewers rate the results without model names. Compare direct Yiddish-to-English speech translation separately against the two-step approach.
+
+### Models still to test
+
+These candidates have yet to produce a result on this recording. The lab’s normal upload stays on the device. For a hosted comparison, require a recording cleared for the provider’s terms, explicit consent to send it, and a verified free allowance or approval for any spend. Keep credentials server-side. Record the actual model ID and whether the run used a file or a stream.
+
+| Candidate | Experiment | Why it did not run in this round |
+| --- | --- | --- |
+| [Sofer.ai](https://www.sofer.ai/) · [v1 API](https://docs.sofer.ai/api-reference/transcribe/create-transcription.md) | First Torah-specific comparison. Does it hear the Rebbe and preserve Hebrew quotations inside Yiddish? Check the Yiddish beta separately. | The app offers five free transcripts a month. No connected account here. [Ordinary uploads may be used for training](https://app.sofer.ai/privacy). The API is priced separately. |
+| [Gladia Solaria-1](https://eu.docs.gladia.io/languages/supported-languages/) | Test English, Hebrew and Yiddish code-switching on a deployment that serves Solaria-1. Verify the model on each run. | [Starter credits](https://www.gladia.io/pricing) require an account. Confirm [training settings](https://www.gladia.io/security) before use. |
+| [3Yiddish Frontier v4](https://huggingface.co/TripleU613/3Yiddish-Frontier-v4) | Compare Heimish Yiddish transcription and direct speech-to-English translation. | This CPU environment had 9.7 GiB of RAM and no GPU. The model card recommends about 12 GiB or more for CPU use. Check the noncommercial license before deployment. |
+| [OpenAI GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) | Compare a file with real-time transcription. Measure the effect of domain prompts on names and quotations. | The model page lists no free API tier. |
+| [Soniox STT v6](https://docs.soniox.com/stt/models) | Compare `stt-async-v6` and `stt-rt-v6` for English and Hebrew. Check [language coverage](https://docs.soniox.com/stt/concepts/supported-languages) before using Yiddish. | [App credits](https://soniox.com/soniox-app) do not establish access to the exact API model. [New API accounts do not receive free credits](https://soniox.com/blog/2025-10-27-free-credits-update-for-soniox-api). |
+| [ElevenLabs Scribe v3](https://elevenlabs.io/docs/overview/capabilities/speech-to-text/) and [v3 Live](https://elevenlabs.io/realtime-speech-to-text) | Compare Hebrew and English in file and live modes. Check names and switches between languages. | No verified free run of the exact model with the necessary [upload rights](https://elevenlabs.io/terms-of-use) and [data settings](https://elevenlabs.io/docs/help-center/legal/is-my-data-used-to-improve-eleven-labs-ai-models). |
 
 ## Build a Chabad knowledge base
 
@@ -107,7 +155,7 @@ Fine-tune speech recognition if recurring errors persist in the audio-to-text st
 ## Roadmap
 
 1. **Complete** — Build a private lab for side-by-side comparisons of recorded passages.
-2. **Next** — Benchmark stronger speech and translation engines on 30–60 minutes of reviewed audio.
+2. **In progress** — The first Hebrew comparison is complete. Next, collect a reviewed Yiddish passage and a passage with language changes, then expand to 30–60 minutes across speakers and languages.
 3. Add an opt-in correction workflow with time-aligned examples and separate training permissions.
 4. Build the Chabad glossary and test retrieval of relevant source material.
 5. Fine-tune a model if the benchmark shows a clear need and repeat the independent evaluation.
