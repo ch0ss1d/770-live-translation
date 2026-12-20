@@ -1,0 +1,22 @@
+# Local tools and secrets
+.env
+.env.*
+*.pem
+.dev.vars*
+node_modules/
+.wrangler/
+.DS_Store
+__pycache__/
+# Never include recordings, model weights or private evaluations
+*.wav
+*.m4a
+*.mp3
+*.webm
+*.mp4
+*.ogg
+*.flac
+*.onnx
+comparisons/
+recordings/
+# The only distributable audio is the generated demo
+!dist/example.mp3
