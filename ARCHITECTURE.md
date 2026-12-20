@@ -48,6 +48,21 @@ These operations run in the browser. The app runs the engines sequentially in se
 
 **Example.** If a speaker says “Dirah b’Tachtonim,” a correct transcript should preserve דירה בתחתונים. In Chassidus the expression refers to making a home for Hashem in this lower, physical world. The glossary helps keep the phrase intact. It cannot recover an expression the speech model missed. Protecting terms splits the surrounding text into fragments and can affect grammar. Compare both glossary settings and have a knowledgeable speaker review the results.
 
+### What we have verified
+
+The six automated tests cover term matching, segment boundaries, right-to-left text comparison, anonymous access and session validation. The two smaller Whisper engines ran on a synthetic English recording in a desktop browser. Both translation engines also ran on English-to-Hebrew and Yiddish-to-English text. These checks show that the workflow runs. They do not establish accuracy on a farbrengen.
+
+**Yiddish smoke test · glossary enabled**
+
+> מיר לערנען חסידות יעדן טאָג. מיר מאַכן אַ דירה בתחתונים.
+
+| Engine | Observation |
+| --- | --- |
+| NLLB-200 | Returned “We learn Chassidus Every day. We make a Dirah b’Tachtonim.” The meaning survived, with capitalization to fix. |
+| M2M-100 | Preserved both protected expressions but misread the opening and repeated characters. The result was unusable. |
+
+This typed example bypasses speech recognition. It demonstrates why term matching and sentence meaning need separate review. A representative recording with overlapping voices, background noise and mixed languages is still needed.
+
 ### Data and dependencies
 
 | Destination | What it receives |
