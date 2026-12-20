@@ -2,7 +2,7 @@
 
 [Open the private lab](https://770translation.com). Sign in with the owner’s ChatGPT account. This pilot compares recorded passages. Live streaming and synthesized interpretation are outside this version.
 
-[View the architecture and planned live pipeline](./ARCHITECTURE.md)
+[View the architecture and planned live pipeline](./ARCHITECTURE.md) · [Should we train our own AI model?](./ROADMAP.md)
 
 ## Try a comparison
 
