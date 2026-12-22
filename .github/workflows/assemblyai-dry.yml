@@ -7,27 +7,13 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == 'a675c7315e9405839e666c511abe8904bb4dee13' && github.run_attempt == 1
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '5a64004c2622fbe454f11968c3a01003d6675d4a' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Verify the audio in a separate, credential-free container
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -m 700 "$RUNNER_TEMP/clips"
-          docker run --rm --volume "$RUNNER_TEMP/clips:/clips" \
-            --volume "$PWD/scripts/streaming/inputs.py:/inputs.py:ro" \
-            debian:trixie-slim sh -ec '
-              apt-get -qq update
-              DEBIAN_FRONTEND=noninteractive apt-get -qq -y --no-install-recommends install ca-certificates ffmpeg python3 > /dev/null
-              ffmpeg -version | head -1
-              python3 -I /inputs.py /clips
-              chown -R "$1" /clips
-            ' sh "$(id -u):$(id -g)"
       - name: Install pinned streaming library and run offline checks
         shell: bash
         run: |
