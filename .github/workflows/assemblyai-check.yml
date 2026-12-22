@@ -1,0 +1,17 @@
+name: Check private transcription test setup
+on:
+  push:
+    branches: [eval/assemblyai-770-20261222]
+    paths: [.github/workflows/assemblyai-check.yml]
+permissions: {}
+jobs:
+  check:
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == 'cfb10c6c450fd64e185f094502c52b879ff11de6' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check that the test credential is configured
+        shell: bash
+        env:
+          CONFIGURED: ${{ secrets.ASSEMBLYAI_API_KEY != '' }}
+        run: test "$CONFIGURED" = true
