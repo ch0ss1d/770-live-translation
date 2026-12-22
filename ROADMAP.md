@@ -38,6 +38,39 @@ We translated each of 12 constructed sentences into the other two languages, giv
 - **Context.** Google Translate on the web gave “underwear” for the isolated Yiddish sentence and “a dwelling place in the lower realms” when given four sentences together. This was one web experiment. The Google Cloud Translation API remains untested.
 - **Failures to catch.** On the Tanya audio, Omnilingual joined a word to דירה and omitted a ו in בתחתונים. Either change blocked the glossary match. On clean text, NLLB changed “every day” to “every Sunday” even with 119 in digits and protection enabled. Reviewers need to check the full sentence, including names, numbers, timing and negation.
 
+### Reviewing language switches
+
+**December 22, 2026 · Follow-up on the four pilot excerpts.** Use manual language cues and check the audio before approving captions. The strongest result was a 1.64-second Yiddish switch. The same approach failed to rescue several other phrases.
+
+| Recording | What the new local replay established | What to review |
+| --- | --- | --- |
+| Paltiel | Tiny and Base missed the idiom in the English-led talk. On 6.66–8.30 seconds of the cut, Base with Yiddish selected still missed it. The Yiddish specialist returned שפילט זיך נישט ארום on CPU. | In a separate browser replay of the first ten seconds, the specialist split ארום into א רום. The lab now recognizes that full isolated variant and asks for replay. Keep “doesn’t fool around” separate from a subject the speaker has already supplied. |
+| Braun | The specialist captured the Rebbe’s kapitel, daily recitation and the connection. Neither the full 12 seconds nor the two ending cuts, 7.45–12.00 and 10.30–12.00, returned a clear 119. | Hold the number for a listener. The chapter formatter can preserve a number that exists in text. It cannot supply a missing number. |
+| Zeira | Base still missed the reference to the Rebbe when the passage was isolated at 4.10–5.95 seconds. | Confirm the hesitation, name and wording by ear. Never complete בראשנו from context. |
+| Tanya 36 | Base retained part of the English explanation. A Hebrew pass at 100.20–104.20 seconds still lost the wording of the quotation. | Check the actual words and any missing prefix. Keep a quotation distinct from the speaker’s gloss. |
+
+**Text comparison.** The [24 new text cases](./tests/pilot-cases.json) cover all six directions. These are targeted examples used in development, distinct from the earlier 12-sentence comparison above. Nineteen have a fixed caption. The numbers count exact matches including spelling and punctuation. A different wording can also be faithful.
+
+| Local model | No protection | Previous glossary 2026-12-22.1 | Revised glossary 2026-12-22.2 |
+| --- | ---: | ---: | ---: |
+| NLLB-200 distilled 600M | 1/19 | 5/19 | 19/19 |
+| M2M-100 418M | 0/19 | 4/19 | 19/19 |
+
+Protected captions are supplied directly by the lab. This measures the phrase rules only. Both engines rendered והרבי בראשנו literally without protection. Both now give “With the Rebbe leading us” when that full expression appears. Neither model learned to hear a missing name.
+
+Five rows have no fixed answer. Three check that the rules do not insert the Rebbe into בראשנו or add a negation to ער שפילט זיך ארום. The other two translate a full sentence about Monday, Thursday and Yom Tov. Both engines retained the marked expressions. M2M still mishandled the connecting words, including an extra article in Hebrew and a conjunction in place of the Yiddish verb. Review the whole sentence before confirming.
+
+<details>
+<summary>Reproduction and limits</summary>
+
+- All four mono 16 kHz WAVs matched the previous checksums. All offsets in this section are relative to the cut files. Only the Zeira clip comes from the target 770 event. No audio, full model transcripts or private review exports belong in the repository.
+- We tested the existing Tiny and Base q8 models locally on the four excerpts with the app’s windowing and dominant languages. We tried the marked subranges above separately. The Yiddish specialist used q4 weights at revision `1301edc0614b218ba4c16010add48210afa918eb`. The local Node trials used Transformers.js 3.8.1, CPU, greedy transcription and a 224-token ceiling. We did not supply expected words or numbers.
+- On a ten-second cut in headless Chromium, Whisper Base processed the two English spans and the specialist processed the Yiddish interval. Runtime and model files were served from local copies. The combined run took about 140 seconds including setup. The English also contained errors. This is a file test on one machine. It gives no live latency or accuracy estimate.
+- For translation, compare the same source and target on [the earlier revision](https://github.com/ch0ss1d/770-live-translation/commit/a42c05187413af0e949cca10ed225bd8f0c3fc62) and this revision. We used Transformers.js 3.8.1 on CPU with q8, greedy decoding, a 210-token ceiling and the lab’s language codes. The NLLB revision was `261c31d1a5732c67cdd16d80e8d6088507c7ccea`. The M2M revision was `9c374f0b7aca709787cea97b047bfbbd1559d177`. The two runs had identical raw outputs for every input on the same model. The JSON lists the input language, text and target captions. Null denotes a manual check.
+- `npm test` exercises the phrase rules, counterexamples, reviewer selection and timing without weights. The [review instructions](./README.md#review-a-switch-without-losing-the-surrounding-talk) explain the audio workflow. A fluent reviewer still needs to check the captions on independent recordings.
+
+</details>
+
 ## What we learned from Sofer
 
 We tested **four recorded excerpts totaling 3 minutes 16 seconds** in the [Sofer web app](https://www.sofer.ai/). We translated each unedited transcript into the other two languages, for **eight translations**. Only the first excerpt comes from the Hey Teves 5787 farbrengen at 770. The other recordings let us test specific expressions in different settings.
@@ -210,7 +243,7 @@ The translator should preserve what the speaker actually said. If a listener nee
 
 ## Turn corrections into useful examples
 
-The next feature should let a reviewer replay a passage, correct the transcript, and approve translations. Each saved example should link the correction to its exact audio segment.
+The local review workflow links each correction to a passage of the recording. The original model drafts remain available alongside the corrections in review exports. The next step is independent review of each passage and its translations.
 
 | Field | Example from the pilot |
 | --- | --- |
@@ -246,7 +279,7 @@ Fine-tune speech recognition if recurring errors persist in the audio-to-text st
 
 1. **Complete** — Private comparison lab, early Hebrew and Yiddish comparisons, four-clip trials with Sofer, Gemini and Gladia, [local speech tests and glossary checks in all six translation directions](#december-22-results).
 2. **Next** — Keep the four excerpts for repeat checks. Have fluent reviewers time-align a separate 30–60 minute set with new speakers and a cleared Yiddish passage from 770. Score meaning in all six directions and measure time to stable translations during replay at speaking speed.
-3. Add a reviewer workflow with time-aligned corrections, a way to hold uncertain captions and separate permissions for training.
+3. **In review** — Test the [timed correction and hold workflow](#reviewing-language-switches) with fluent speakers. A private review grants no permission for training.
 4. Test glossary and context changes on new speakers. Fine-tune only if specific errors persist and the new model improves the independent evaluation.
 5. Pilot supervised captions on a permitted feed from 770. Use the results to decide whether unattended captions are appropriate.
 6. Evaluate spoken translation once listeners can reliably follow the text.

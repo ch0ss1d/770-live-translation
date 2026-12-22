@@ -2,15 +2,15 @@
 
 [Search in the lab](https://770translation.com/#glossary) · [Open the JSON](./dist/glossary.json) · [Review the roadmap](./ROADMAP.md)
 
-**242 entries · 2026-12-22.1 · Draft for fluent review**
+**253 entries · 2026-12-22.2 · Draft for fluent review**
 
-This collection covers words and phrases a listener may hear at a farbrengen. It includes 240 entries based on three Chabad.org glossaries and 2 phrases retained from the original lab. Each definition explains a sense in context. The wording, Hebrew and Yiddish glosses, spelling variants and translation choices are the project’s own. The publishers have not reviewed them.
+This collection covers words and phrases a listener may hear at a farbrengen. It includes 240 entries based on three Chabad.org glossaries, 2 phrases retained from the original lab and 11 draft entries based on the pilot notes and constructed examples. Each definition explains a sense in context. The wording, Hebrew and Yiddish glosses, spelling variants and translation choices are the project’s own. The publishers have not reviewed them.
 
 ## Using the glossary
 
 Search by a spoken form, Hebrew letters or a word in an explanation. Select a matching term under **Translation** to see its spellings and sources. Choose **Download JSON** in the glossary to reuse the full dictionary. The file contains terminology only.
 
-- **Protected** entries use short caption forms when protection is on. 87 entries have at least one protected form. The explanations stay separate from the words attributed to the speaker.
+- **Protected** entries use short caption forms when protection is on. 98 entries have at least one protected form. The explanations stay separate from the words attributed to the speaker.
 - **Check context** leaves the expression in the sentence for translation. For example, עבודה can refer to serving Hashem or to an ordinary job. Even a protected term can have a form that needs review.
 - **Search only** covers ambiguous spellings such as the English word “or” for אור. They never trigger a standalone match in the transcript.
 
@@ -26,10 +26,11 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) | Kehot Publication Society · Chabad.org | 137 |
 | [Jewish Knowledge Base](https://www.chabad.org/search/glossary.htm) | Chabad.org | 82 |
 | [Lab phrases](https://github.com/ch0ss1d/770-live-translation/blob/b030dd76453a8ae21fcdb161848d73f2fa4215d4/dist/core.mjs) | 770 Translation | 2 |
+| [Pilot listening notes](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) | 770 Translation · draft captions | 11 |
 
 ## Glossary by letter
 
-[A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [K](#k) · [L](#l) · [M](#m) · [N](#n) · [O](#o) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [V](#v) · [Y](#y) · [Z](#z)
+[A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [K](#k) · [L](#l) · [M](#m) · [N](#n) · [O](#o) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [V](#v) · [W](#w) · [Y](#y) · [Z](#z)
 
 ### A
 
@@ -108,7 +109,9 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 | **Daat Tachton** | Knowledge from below, the earthly perspective | **דעת תחתון** · ידיעה מנקודת המבט הארצית | **דעת תחתון** · דעת פֿון אונטן, דער קוק פֿון דער ערדישער וועלט | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
 | **Davening** | Praying | **להתפלל** · להתפלל | **דאווענען** · זאגן די תפילות | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Devekut** | Absorption in closeness to Hashem until physical awareness falls away | **דבקות** · התרכזות עמוקה בקרבת ה׳ עד ששוכחים את המציאות הגשמית | **דבקות** · זיך אזוי פארטיפן אין דער נאענטקייט צום אויבערשטן אז מען פארגעסט פון גשמיות | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
+| **Didan Notzach** | We prevailed. On Hei Teves this refers to the seforim case. | **דידן נצח** · ניצחנו. בה׳ בטבת הכוונה לניצחון במשפט הספרים. | **דידן נצח** · מיר האבן מנצח געווען. ה׳ טבת מיינט מען דעם נצחון אין דעם משפט הספרים. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 | **Dirah b’Tachtonim** | Hashem desired a home here in the physical world. Making that home is the purpose of creation. | **דירה בתחתונים** · הקב״ה רצה שתהיה לו דירה כאן בעולם הגשמי. זו תכלית הבריאה. | **דירה בתחתונים** · דער אויבערשטער האָט געוואָלט אַ דירה דאָ אין דער גשמיותדיקער וועלט. דאָס איז דער תכלית פֿון דער בריאה. | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) · [JKB](https://www.chabad.org/search/glossary_cdo/char/D/scope/) |
+| **Doesn’t fool around** | He takes this seriously. | **לא משחק משחקים** · הוא מתייחס לכך ברצינות. | **שפילט זיך נישט אַרום** · ער נעמט דאס ערנסט. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 | **Drush** | The third level of Torah interpretation, expounding the text | **דרוש** · דרך הלימוד השלישית בפרד״ס, דרישת הכתוב | **דרוש** · דער דריטער שטאַפּל אין פרד״ס, ווי מע דרשנט די ווערטער פֿון תורה | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
 
 [Back to letters](#glossary-by-letter)
@@ -122,6 +125,8 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 | **Emunah** | Faith in Hashem | **אמונה** · אמונה בה׳ | **אמונה** · גלויבן אינעם אויבערשטן | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
 | **Eretz Yisrael** | The Land of Israel | **ארץ ישראל** · ארץ ישראל | **ארץ ישראל** · דאס לאנד ישראל | [JKB](https://www.chabad.org/search/glossary_cdo/char/E/scope/) |
 | **Etzem** | A thing’s indivisible essence | **עצם** · המהות העצמית שאינה מתחלקת | **עצם** · דער עצם פֿון אַ זאַך וואָס לאָזט זיך ניט צעטיילן | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
+| **Every day** | The action recurs each day. | **בכל יום** · הפעולה נעשית יום יום. | **יעדן טאָג** · מען טוט עס יעדן טאג. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
+| **Every Monday and Thursday** | Both weekdays matter in the speaker’s joke. | **בכל יום שני וחמישי** · בדברי הדובר חשוב לשמור על שני ימי השבוע. | **יעדן מאָנטיק און דאָנערשטיק** · ביידע טעג זענען וויכטיק פארן וויץ. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 
 [Back to letters](#glossary-by-letter)
 
@@ -141,6 +146,7 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 
 | Term | English meaning | עברית | ייִדיש | Reference |
 | --- | --- | --- | --- | --- |
+| **Galus** | Exile. | **גלות** · מצב של גלות. | **גלות** · דער מצב פון זיין אין גלות. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 | **Gan Eden** | The Garden of Eden, also the spiritual paradise of the hereafter | **גן עדן** · גן עדן, גם במובן של העולם הרוחני שלאחר החיים | **גן עדן** · גן עדן, אויך די רוחניותדיקע וועלט נאָכן לעבן דאָ | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Gevurah** | The Divine attribute of might | **גבורה** · ספירת הגבורה, מידת העוז | **גבורה** · די ספירה פֿון גבורה, די מידה פֿון שטאַרקייט | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) · [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Gilgul** | A soul’s return to this world in another body | **גלגול** · חזרת נשמה לעולם בגוף אחר | **גלגול** · ווען אַ נשמה קומט צוריק אויף דער וועלט אין אַן אַנדער גוף | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
@@ -160,9 +166,12 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 | **Havaye** | Hashem’s four-letter Name | **הוי״ה** · שם ה׳ בן ארבע האותיות | **הוי״ה** · דער נאָמען פֿונעם אויבערשטן מיט פֿיר אותיות | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
 | **HaYom Yom** | The opening words of a daily date, also the title of a calendar of Chassidic teachings and customs drawn from the Frierdiker Rebbe | **היום יום** · פתיחה לציון היום וגם שם לוח של פתגמים ומנהגים חסידיים מתורת הרבי הריי״צ | **היום יום** · די ווערטער מיט וועלכע מע הייבט אָן דעם דאַטום, אויך דער נאָמען פֿונעם לוח מיט חסידישע ווערטלעך און מנהגים פֿונעם פריערדיקן רבי׳ן | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) · [JKB](https://www.chabad.org/search/glossary_cdo/char/H/scope/) |
 | **Ha’arah** | A glimmer of light, only a reflection of its source | **הארה** · זיו המשקף רק מעט מן האור שבמקורו | **הארה** · אַ שײַן וואָס שפּיגלט אָפּ בלויז אַ ביסל פֿונעם מקור | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
+| **He doesn’t fool around** | He takes this seriously. | **הוא לא משחק משחקים** · הוא מתייחס לכך ברצינות. | **ער שפילט זיך נישט אַרום** · ער נעמט דאס ערנסט. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
+| **Hei Teves** | The fifth day of Teves. | **ה׳ טבת** · היום החמישי בחודש טבת. | **ה׳ טבת** · דער פינפטער טאג אין חודש טבת. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 | **Hemshech** | A sequence of connected Chassidic discourses | **המשך** · סדרת מאמרי חסידות הבונים זה על זה | **המשך** · א ריי מאמרים אין חסידות וואס בויען זיך איינער אויפן צווייטן | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Hiddur** | Beautifying a mitzvah by doing more than required | **הידור** · ייפוי המצווה מעבר לדרישה הבסיסית | **הידור** · טאן א מצוה שענער ווי מען איז מחויב | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Hiddur Mitzvah** | Adding beauty to the way one performs a mitzvah | **הידור מצוה** · קיום מצווה באופן נאה ומכובד | **הידור מצוה** · אַ מצוה מקיים זײַן אויף אַ שיינעם אופֿן | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
+| **Hisgalus** | Revelation, when something hidden becomes manifest. | **התגלות** · גילוי של דבר שהיה בהעלם. | **התגלות** · ווען א זאך וואס איז געווען באהאלטן ווערט אנטפלעקט. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 | **Hiskashrus** | A chassid’s connection to the Rebbe | **התקשרות** · הקשר הנפשי של חסיד לרבי | **התקשרות** · דער טיפער פארבונד פון א חסיד מיטן רבי׳ן | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Hitbonenut** | Deep reflection or meditation | **התבוננות** · התעמקות במחשבה | **התבוננות** · זיך פארטיפן אין א געדאנק | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Hod** | The Divine attribute of splendor | **הוד** · ספירת ההוד, מידת ההדר | **הוד** · די ספירה פֿון הוד, פּראַכט | [Dubov](https://www.chabad.org/library/article_cdo/aid/361887/jewish/Glossary.htm) |
@@ -362,6 +371,8 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 | **Temimut** | Wholehearted sincerity | **תמימות** · כנות ופשטות מכל הלב | **תמימות** · אויפריכטיקייט מיטן גאנצן הארץ | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **Teshuvah** | Returning to Hashem and correcting one’s ways | **תשובה** · חזרה אל ה׳ ותיקון המעשים | **תשובה** · זיך אומקערן צום אויבערשטן און פארבעסערן די מעשים | [Hayom Yom](https://www.chabad.org/therebbe/article_cdo/aid/95867/jewish/Glossary.htm) |
 | **The Alter Rebbe** | Rabbi Shneur Zalman of Liadi, founder of Chabad and author of Tanya | **אדמו״ר הזקן** · רבי שניאור זלמן מלאדי, מייסד חסידות חב״ד ובעל התניא | **דער אלטער רבי** · רבי שניאור זלמן פון ליאדי, דער גרינדער פון חב״ד און דער בעל התניא | [JKB](https://www.chabad.org/search/glossary_cdo/char/R/scope/) |
+| **The Rebbe doesn’t fool around** | The Rebbe takes the matter seriously. | **הרבי לא משחק משחקים** · הרבי מתייחס לעניין ברצינות. | **דער רבי שפילט זיך נישט אַרום** · דער רבי נעמט די זאך ערנסט. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
+| **The Rebbe’s kapitel** | The chapter of Tehillim associated with the Rebbe. | **הפרק של הרבי** · פרק התהלים של הרבי. | **דעם רבי׳נס קאַפּיטל** · דער קאפיטל תהלים פונעם רבי׳ן. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 | **Tiferet** | The attribute of harmony and beauty that unites Chesed and Gevurah, often associated with compassion | **תפארת** · מידת היופי וההרמוניה המשלבת חסד וגבורה ומזוהה לעיתים עם רחמים | **תפארת** · די מידה פֿון שיינקייט וואָס פֿאַראייניקט חסד און גבורה און איז פֿאַרבונדן מיט רחמים | [JKB](https://www.chabad.org/search/glossary_cdo/char/T/scope/) |
 | **Tomchei Temimim** | The yeshivah founded in Lubavitch by the Rebbe Rashab or one of its branches | **תומכי תמימים** · הישיבה שהקים הרבי הרש״ב בליובאוויטש או אחד מסניפיה | **תומכי תמימים** · די ישיבה וואס דער רבי רש״ב האט געגרינדעט אין ליובאוויטש, אדער איינע פון אירע אפטיילונגען | [JKB](https://www.chabad.org/search/glossary_cdo/char/T/scope/) |
 | **Torah Or** | A collection of the Alter Rebbe’s Chassidic discourses | **תורה אור** · קובץ מאמרי חסידות של אדמו״ר הזקן | **תורה אור** · א זאמלונג חסידישע מאמרים פונעם אלטן רבי׳ן | [JKB](https://www.chabad.org/search/glossary_cdo/char/T/scope/) |
@@ -381,6 +392,14 @@ Each row links to the relevant glossary or index letter. Open **Spellings and so
 | Term | English meaning | עברית | ייִדיש | Reference |
 | --- | --- | --- | --- | --- |
 | **Vov Tishrei** | 6 Tishrei, the yahrzeit of Rebbetzin Chana, the Rebbe’s mother | **ו׳ תשרי** · ו׳ בתשרי, יום ההילולה של הרבנית חנה, אמו של הרבי | **ו׳ תשרי** · ו׳ תשרי, דער יארצייט פון דער רביצין חנה, דעם רבינס מאמע | [JKB](https://www.chabad.org/search/glossary_cdo/char/T/scope/) |
+
+[Back to letters](#glossary-by-letter)
+
+### W
+
+| Term | English meaning | עברית | ייִדיש | Reference |
+| --- | --- | --- | --- | --- |
+| **With the Rebbe leading us** | The Rebbe is at the head of the group going together. | **והרבי בראשנו** · הרבי מוביל את כולנו יחד. | **מיטן רבי׳ן אין שפּיץ** · דער רבי גייט אין שפּיץ פון אונז אלע. | [Pilot](https://github.com/ch0ss1d/770-live-translation/blob/a42c05187413af0e949cca10ed225bd8f0c3fc62/ROADMAP.md#december-22-results) |
 
 [Back to letters](#glossary-by-letter)
 

@@ -3,6 +3,7 @@ import {glossary,glossaryVersion,sourceUrl,sources} from '../dist/glossary.mjs'
 
 const groups=Map.groupBy(glossary,e=>e.en[0].toUpperCase())
 const lab=glossary.filter(e=>e.sources.lab).length
+const pilot=glossary.filter(e=>e.sources.pilot).length
 const protect=glossary.filter(e=>e.protect).length
 const links=Object.entries(sources).map(([id,s])=>
  '| ['+s.name+']('+s.url+') | '+s.credit+' | '+glossary.filter(e=>e.sources[id]).length+' |'
@@ -14,7 +15,7 @@ const lines=[
  '',
  '**'+glossary.length+' entries · '+glossaryVersion+' · Draft for fluent review**',
  '',
- 'This collection covers words and phrases a listener may hear at a farbrengen. It includes '+(glossary.length-lab)+' entries based on three Chabad.org glossaries and '+lab+' phrases retained from the original lab. Each definition explains a sense in context. The wording, Hebrew and Yiddish glosses, spelling variants and translation choices are the project’s own. The publishers have not reviewed them.',
+ 'This collection covers words and phrases a listener may hear at a farbrengen. It includes '+(glossary.length-lab-pilot)+' entries based on three Chabad.org glossaries, '+lab+' phrases retained from the original lab and '+pilot+' draft entries based on the pilot notes and constructed examples. Each definition explains a sense in context. The wording, Hebrew and Yiddish glosses, spelling variants and translation choices are the project’s own. The publishers have not reviewed them.',
  '',
  '## Using the glossary',
  '',
@@ -42,7 +43,7 @@ const lines=[
 for(const [letter,entries] of groups){
  lines.push('### '+letter,'','| Term | English meaning | עברית | ייִדיש | Reference |','| --- | --- | --- | --- | --- |')
  for(const e of entries){
-  const refs=Object.keys(e.sources).map(id=>'['+({dubov:'Dubov',knowledge:'JKB',hayom:'Hayom Yom',lab:'Lab'})[id]+']('+sourceUrl(e,id)+')')
+  const refs=Object.keys(e.sources).map(id=>'['+({dubov:'Dubov',knowledge:'JKB',hayom:'Hayom Yom',lab:'Lab',pilot:'Pilot'})[id]+']('+sourceUrl(e,id)+')')
   lines.push('| **'+e.en+'** | '+e.sense.en+' | **'+e.he+'** · '+e.sense.he+' | **'+e.yi+'** · '+e.sense.yi+' | '+refs.join(' · ')+' |')
  }
  lines.push('', '[Back to letters](#glossary-by-letter)','')

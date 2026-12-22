@@ -196,3 +196,23 @@ button.chip.check-context{background:#f4f4f8;color:#464c69}
  .entry{padding-right:3px}
  .dictionary-meta{font-size:.78rem}
 }
+
+/* Recording cues and private corrections */
+#cuePanel{border-top:1px solid #ececf4;margin-top:12px;padding-top:12px}
+#cuePanel summary,.editor summary{width:fit-content;cursor:pointer;color:var(--accent);font-size:.92rem;font-weight:600;min-height:32px;line-height:32px}
+#cuePanel p,#sourceInfo{color:var(--muted);font-size:.88rem;margin:6px 0}
+#sourceInfo:not([hidden]){display:block}
+.cueTools{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:10px 0}
+.cueTools label{display:block;flex:1;min-width:195px}
+.cueTools textarea{font-variant-numeric:tabular-nums;margin-top:4px}
+.cueTools button{min-height:40px;font-size:.88rem}
+#start{width:103px}
+#reviewActions{margin:16px 0;font-size:.9rem;color:var(--muted)}
+#useReviewed{color:var(--accent);background:white}
+.passageReview{margin-top:15px;border-top:1px solid #ececf4;padding-top:8px}
+.listen{border-left:3px solid #e6b559;background:#fff8eb;color:#795018;font-size:.87rem;line-height:1.55;padding:9px 12px;margin:6px 0 8px;overflow-wrap:anywhere;border-radius:0 8px 8px 0}
+.editor textarea{margin:4px 0 10px}
+.editor[data-state="held"] summary{color:#855514}
+.editor[data-state="confirmed"] summary{color:var(--green)}
+.editor .confirm{color:var(--green);background:#e3f7f1;border-color:#c4eae1}
+#results .time{flex-wrap:wrap}

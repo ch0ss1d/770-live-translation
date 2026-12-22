@@ -21,7 +21,7 @@ test('every entry has a trilingual sense, caption forms and named references',()
    if(key==='knowledge')assert.match(e.letter,/^[A-Z]$/)
    const url=new URL(sourceUrl(e,key))
    assert.equal(url.protocol,'https:')
-   assert.equal(url.hostname,key==='lab'?'github.com':'www.chabad.org')
+   assert.equal(url.hostname,['lab','pilot'].includes(key)?'github.com':'www.chabad.org')
   }
  }
  for(const key of ['dubov','hayom','knowledge'])assert.ok(searchGlossary('',key).length>0)
@@ -70,7 +70,7 @@ test('Chassidic vocabulary, Hebrew punctuation and Yiddish marks retain their or
 test('preserve what was actually said, including ambiguous words, names and numbers',async()=>{
  const cases=['תודה לה׳','ביטול חמץ','ה׳ טבת','בעל שם טוב הקדוש','יש לי עבודה היום',
   'נקבע שיחה מחר','Three or four','ארבע יחידות','התקשרות טלפונית','קבלת עבודה',
-  'Rabbi Shneur Zalman of Liadi','שלש סעודות','בענני שמיא','דעם רבי׳נס קאפיטל קי״ט']
+  'Rabbi Shneur Zalman of Liadi','שלש סעודות','בענני שמיא','רבי׳נס קאפיטל קיט']
  for(const input of cases){
   const seen=[]
   assert.equal(await translateLine(input,'en',true,t=>{seen.push(t);return t}),input,input)

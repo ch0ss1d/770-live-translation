@@ -1,4 +1,4 @@
-import {models, codes, translateLine} from './core.mjs'
+import {models, codes, translateSegment} from './core.mjs'
 const send=(type,fields={})=>postMessage({type,...fields})
 // One worker per engine. Its memory is released before starting the next one.
 self.onmessage=async ({data})=>{
@@ -30,13 +30,13 @@ self.onmessage=async ({data})=>{
    if(model.kind==='asr'){
     const pcm=data.pcm.subarray(Math.round((seg.start-data.offset)*16000),Math.round((seg.end-data.offset)*16000))
     if(pcm.some(x=>Math.abs(x)>0.0002)){
-     const res=await instance(pcm,{language:lang,task:'transcribe',max_new_tokens:224,do_sample:false})
+     const res=await instance(pcm,{language:seg.lang||lang,task:'transcribe',max_new_tokens:224,do_sample:false})
      text=res.text.trim()
     }
    }else{
     const code=l=>key==='nllb'?codes[l]:l
-    text=await translateLine(seg.text,target,protect,async source=>{
-     const result=await instance(source,{src_lang:code(lang),tgt_lang:code(target),max_new_tokens:210,do_sample:false})
+    text=await translateSegment(seg,lang,target,protect,async (source,from)=>{
+     const result=await instance(source,{src_lang:code(from),tgt_lang:code(target),max_new_tokens:210,do_sample:false})
      return result[0].translation_text.trim()
     })
    }
