@@ -1,0 +1,38 @@
+name: Verify normal-speed replay inputs without provider access
+on:
+  push:
+    branches: [eval/assemblyai-770-20261222]
+    paths: [.github/workflows/assemblyai-inputs.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '3fa2d8b2eb89e3a74d07e221c757d5bb127c1ceb' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the audio in a separate, credential-free container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/clips"
+          docker run --rm --volume "$RUNNER_TEMP/clips:/clips" \
+            --volume "$PWD/scripts/streaming/inputs.py:/inputs.py:ro" \
+            debian:trixie-slim sh -ec '
+              apt-get -qq update
+              DEBIAN_FRONTEND=noninteractive apt-get -qq -y --no-install-recommends install ca-certificates ffmpeg python3 > /dev/null
+              ffmpeg -version | head -1
+              python3 -I /inputs.py /clips
+              chown -R "$1" /clips
+            ' sh "$(id -u):$(id -g)"
+      - name: Verify receipt collection
+        run: echo 'Inputs verified' > checks.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: checks
+          path: checks.txt
+          if-no-files-found: error
+          retention-days: 1
