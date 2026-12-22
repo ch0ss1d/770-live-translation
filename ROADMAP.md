@@ -9,17 +9,50 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 | Recorded Hebrew | ivrit.ai Hebrew Whisper Large V3 as the baseline | It made the fewest edits on the scored clip but dropped the reference to the Rebbe. |
 | Recorded Yiddish and mixed speech | Start with Sofer for the Yiddish kapitel and Gemini Transcribe 1 for English drafts. Compare with Yiddish specialists on short switches. | Only Sofer clearly caught 119 on the Braun excerpt. Gemini skipped a key Yiddish idiom. We need new speakers and real hall noise. |
 | Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
-| Live captions | Keep a reviewer in control. Compare Gemini Transcribe Live 1 against the two 1× replays below, then try parallel specialist checks. | Both engines lost important wording. We have yet to measure the delay from a spoken phrase to stable translations on screen. |
+| Live captions | Try short, stable phrases with reviewer approval and a parallel Yiddish specialist. | AssemblyAI produced early drafts but took 40–69 seconds to finalize the first segment on the longer clips. We still need to time approved translations on screen. |
 
-[Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+[AssemblyAI results](#assemblyai-stt-37) · [Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
 
 ## December 22 results
 
 ### Normal-speed streaming comparison
 
-**December 22, 2026 · Two of three engines tested.** Neither preserved the Rebbe’s role on the 770 recording, the kapitel number, the Yiddish negation or the full Hebrew quotation. Keep these drafts off the audience screen until a reviewer checks them.
+**December 22, 2026 · Keep a fluent reviewer in control.** We tested AssemblyAI, EmbeddingGemma and Gladia on the same recordings. Gemini Transcribe Live 1 remains pending.
 
-We replayed [the same four files](#what-we-learned-from-sofer) separately at 1× with no vocabulary hints or supplied answers. Their checksums match the earlier cuts. They total 196.37 seconds and only Zeira comes from the target 770 event. We used local CPU time and free Gladia credit. These are phrase checks on speech recognition. We did not measure translation, review or display delays.
+We replayed [the same four files](#what-we-learned-from-sofer) separately at 1×. Their audio matches the earlier cuts. They total 196.37 seconds and only Zeira comes from the target 770 event. Tests used local CPU time and free provider credits. Only one AssemblyAI configuration received glossary hints. We measured speech recognition. Translation, review and display delays remain unmeasured.
+
+#### AssemblyAI STT 3.7
+
+**Use partial text for the reviewer only.** All four settings produced early drafts. Waiting for the first finalized segment would leave the screen blank for 40–69 seconds on the two longer talks. Sending every draft directly to listeners would expose frequent revisions.
+
+| Streaming setting | Median time to first text | First finalized segment, Paltiel | First finalized segment, Tanya 36 |
+| --- | ---: | ---: | ---: |
+| Realtime | 1.43 s | 61.71 s | 68.84 s |
+| Realtime-Agent | 0.64 s | 46.71 s | 44.35 s |
+| Agent + far-field Voice Focus | 0.68 s | 46.91 s | 40.43 s |
+| Agent + Voice Focus + 36 glossary terms | 0.84 s | 44.60 s | 40.54 s |
+
+All times start at the beginning of playback. First text is the first nonempty response, even a fragment. Each median uses eight streams (four clips, two passes). The final columns use the second pass and show when the service marked its first nonempty segment as final. On that pass, 29 of 30 turns had at least one change to earlier text after ignoring case and punctuation. An incomplete word becoming a longer word can count as a revision. These figures exclude translation, review and screen rendering.
+
+**Which words survived?** On the second pass we checked the final text against [specified spellings and variants](https://github.com/ch0ss1d/770-live-translation/blob/2246ff87a0953d188c661db8be1b1519669f3761/scripts/streaming/markers.py). A miss can reflect spelling, paraphrase, omission or a recognition error. These checks cannot certify meaning.
+
+| Recording | What the checks found across the four settings |
+| --- | --- |
+| Zeira · 770 | All four matched a form of בראשנו and the destination, Yerushalayim. None matched והרבי בראשנו or the tested variants. Without the Rebbe’s name the audience loses who is leading us. |
+| Braun · Yiddish | All four labeled the turn Hebrew. Each matched a word for the kapitel. None matched 119 or קי״ט. The checks for daily recitation and connection to the Rebbe also found no match. [Yiddish is outside the supported streaming languages](https://www.assemblyai.com/docs/faq/language-support-for-real-time-transcription). |
+| Paltiel · mixed | Only the glossary run matched “serious man” or a tested variant. No setting matched שפילט זיך נישט ארום (“he doesn’t fool around”) or the Monday and Thursday pair. The turn spanning the idiom was labeled English or Hebrew. |
+| Tanya 36 · Loshon Kodesh | All four matched words for a dwelling and the lower levels. None matched דירה בתחתונים or its tested transliterations. Only the glossary run matched a listed form of Nefesh HaBehamis. |
+
+The glossary supplied Rebbe, Nefesh HaBehamis and the exact Tanya expression, among other terms. We held back the chapter number and the Yiddish idiom. The Nefesh HaBehamis match was assisted. None of the three unrelated control expressions appeared. Turning on Voice Focus produced no new match for the leadership phrase, chapter number, negated idiom or Hebrew quotation. Only Zeira tested the sound at 770.
+
+<details>
+<summary>Replay method, evidence and limits</summary>
+
+- The [evaluation code](https://github.com/ch0ss1d/770-live-translation/tree/2246ff87a0953d188c661db8be1b1519669f3761/scripts/streaming) checked the mono 16 kHz PCM samples against the earlier recordings, opened a fresh EU streaming session per clip and verified the returned model and Voice Focus setting. Two configurations ran together in balanced mode with automatic language detection and no language hints. We released 100 ms blocks on the recording clock, preserving pauses and the final partial block. Each stream’s 95th percentile scheduling delay was under 2.2 ms.
+- The [first 16 streams](https://github.com/ch0ss1d/770-live-translation/actions/runs/51174103596) measured timing. The workspace disconnected before we could review the encrypted text. A [second set of 16 streams](https://github.com/ch0ss1d/770-live-translation/actions/runs/51177062402) repeated the timing test and scored the predefined expressions on the runner. Wording results refer only to the second set. No raw audio or transcripts were committed or printed in workflow logs. The pilot still needs independent listening review.
+- Both passes used [free streaming credits](https://www.assemblyai.com/docs/billing-and-pricing). The 32 session receipts totaled 1,632 seconds (27 min 12 s). At [published rates](https://www.assemblyai.com/pricing) that is about $0.21 in trial usage before any regional adjustment. We did not enable payment or use a translation API.
+
+</details>
 
 #### Local EmbeddingGemma 2 ASR
 
@@ -62,7 +95,7 @@ The medians are the dashboard’s own word and final latency readings at session
 
 Google requested fresh account verification before testing. No live result is available yet. The Gemini Transcribe 1 results below used completed files.
 
-**Next live check.** Replay these four files through the free Gemini live model. Then test whether a parallel Yiddish specialist can recover the 6.66–8.30 s idiom in Paltiel without dropping surrounding English. Time the delay from the end of each phrase to the approved translations on screen. A correct language label alone would have passed the Tanya switch while leaving the quotation wrong.
+**Next live check.** Give the reviewer short phrases as the words settle. Try a parallel Yiddish specialist on Paltiel’s 6.66–8.30 s idiom without losing the surrounding English. Measure from each spoken phrase ending to a correct, stable translation on screen. Count omissions separately so a fast recognizer gets no advantage for skipping a difficult expression. Add the free Gemini live model once access is available.
 
 ### Automatic language switches and screen rehearsal
 
