@@ -9,11 +9,31 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 | Recorded Hebrew | ivrit.ai Hebrew Whisper Large V3 as the baseline | It made the fewest edits on the scored clip but dropped the reference to the Rebbe. |
 | Recorded Yiddish and mixed speech | Start with Sofer for the Yiddish kapitel and Gemini Transcribe 1 for English drafts. Compare with Yiddish specialists on short switches. | Only Sofer clearly caught 119 on the Braun excerpt. Gemini skipped a key Yiddish idiom. We need new speakers and real hall noise. |
 | Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
-| Live captions | Test Gladia Solaria-1 on a supported deployment. Keep Zipformer2 as a Hebrew timing comparison. | We have no measurement yet of the delay from a spoken phrase to a stable translation in both target languages. |
+| Live captions | Replay at speaking speed with a continuous multilingual draft and parallel specialist checks. Compare Gladia Solaria-1 and Zipformer2 where permitted. | We have no measurement yet of the delay from a spoken phrase to a stable translation in both target languages. |
 
 [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
 
 ## December 22 results
+
+### Automatic language switches and screen rehearsal
+
+**December 22, 2026 · Private pilot.** [Detect switches](./README.md#try-automatic-language-detection) can now choose between Whisper Base for English or Hebrew and the Yiddish specialist for sustained Yiddish. The reviewer starts with a language, checks the suggested intervals and confirms the text. The [screen preview](./README.md#rehearse-the-listener-screen) replays confirmed captions only.
+
+| Test | Result | Consequence for the listener |
+| --- | --- | --- |
+| English → Yiddish → Hebrew | We joined 10 seconds of Tanya, 12 seconds of Braun and 9.18 seconds of Zeira. The joins were at 10 and 22 seconds. The detector estimated 10.75 and 24.75. Enough audio for each decision arrived at 15 and 29 seconds. | The order was right. The decisions required 5 and 7 seconds of additional speech. Part of each new language went to the previous model. This test changes speakers at each join. |
+| Paltiel, one speaker | The detector flagged 6.25–8.25 seconds around the Yiddish idiom at 6.66–8.30. It flagged six intervals in total. | Replay the idiom, select Yiddish and refine the boundaries. A short switch does not automatically change models. |
+| Tanya 36, one speaker | The detector flagged 100.25–103.75 seconds around a Hebrew quotation. It flagged nine intervals in total. On the isolated 100.20–104.20 cut, it scored Yiddish above 0.99. | Check Loshon Kodesh by ear. A high score is no guarantee of the language or the wording. |
+
+The detector received the starting language but no switch timestamps or expected words. The original four clips yielded 379 overlapping two-second windows at half-second intervals. In 165 windows a language outside the three won. Some alerts were false. These trials cannot establish recall or accuracy on new speakers. Only Zeira was recorded at the target event.
+
+We used [VoxLingua107 ECAPA int8](https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107) with the revision, digest and thresholds in [the detector](./dist/language.mjs). Local ONNX Runtime 1.21.0 on two CPU threads took a median 40.6 ms and 95th percentile 54.9 ms per window after loading. We also ran the browser worker with locally served model assets. Those timings exclude transcription, translation, review and display.
+
+**Speed and meaning.** On the 31.18-second joined clip, the routed browser transcription alone took 208 seconds including setup. This trial used headless Chromium, one CPU worker at a time, local model files, one pasted comparison column and a separate detector scan. The Yiddish specialist repeated a phrase near the transition and still missed 119. The Hebrew pass missed the Rebbe. Neither translated captions nor human review were timed. The current browser comparison cannot keep pace on this machine.
+
+**Why keep the delay?** With five consecutive high scores instead of seven, the tracker switched to Yiddish at 101.25 seconds in the Tanya recording and stayed there through the end. With seven, the quotation was sent for review. This choice uses the development clips. It needs independent evaluation.
+
+**Live priority.** Run a fast multilingual recognizer continuously while the detector checks recent speech in parallel. Compare that design with waiting for a specialist at every switch. Use one authorized audio feed and time-stamped captions for both the hall and online viewers. [The live plan](./ARCHITECTURE.md#3-proposed-live-captions-for-770) separates room delay from video synchronization.
 
 ### Recorded speech
 
@@ -128,7 +148,7 @@ flowchart TD
 
 For example, a Yiddish speaker would produce a Yiddish transcript alongside English and Hebrew captions. Each speech or translation engine would use a common interface so we can switch providers and keep the same glossary, corrections, and evaluation process.
 
-**Today**, the private lab compares recordings in a browser. A reviewer chooses a source language and one translation target at a time. Automatic language switching, continuous live captions, and spoken interpretation are future work.
+**Today**, the private lab compares recordings in a browser. A reviewer chooses a starting language, optionally detects changes and translates to one target at a time. Continuous live captions and spoken interpretation remain future work.
 
 ## Which models should we try first?
 
@@ -277,7 +297,7 @@ Fine-tune speech recognition if recurring errors persist in the audio-to-text st
 
 ## Roadmap
 
-1. **Complete** — Private comparison lab, early Hebrew and Yiddish comparisons, four-clip trials with Sofer, Gemini and Gladia, [local speech tests and glossary checks in all six translation directions](#december-22-results).
+1. **Complete** — Private comparison lab, [automatic switch pilot and caption rehearsal](#automatic-language-switches-and-screen-rehearsal), early Hebrew and Yiddish comparisons, four-clip trials with Sofer, Gemini and Gladia, [local speech tests and glossary checks in all six translation directions](#december-22-results).
 2. **Next** — Keep the four excerpts for repeat checks. Have fluent reviewers time-align a separate 30–60 minute set with new speakers and a cleared Yiddish passage from 770. Score meaning in all six directions and measure time to stable translations during replay at speaking speed.
 3. **In review** — Test the [timed correction and hold workflow](#reviewing-language-switches) with fluent speakers. A private review grants no permission for training.
 4. Test glossary and context changes on new speakers. Fine-tune only if specific errors persist and the new model improves the independent evaluation.

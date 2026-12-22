@@ -62,6 +62,17 @@ test('Paltiel · preserve the subject and polarity across language switches',asy
  assert.equal(parts('ה׳ טבת')[0].term.en,'Hei Teves')
 })
 
+test('A loop near a language change is flagged without deleting spoken repetition',()=>{
+ const phrase='אין דער וועלט'
+ const loop=(phrase+' ').repeat(5).trim()
+ assert.ok(listenFor(loop).some(s=>s.includes('loop')))
+ assert.ok(!listenFor(phrase+' '+phrase).some(s=>s.includes('loop')))
+ const run={segments:[{start:0,end:8,lang:'yi'}],reviews:[{state:'held',text:loop}]}
+ assert.equal(webVTT(run),'')
+ run.reviews[0].state='confirmed'
+ assert.ok(webVTT(run).includes(loop))
+})
+
 test('Frequency · protect every day but leave specific weekdays in context',async()=>{
  assert.equal(await fixed('מדי יום ביומו'),'Every day')
  assert.equal(await fixed('Every day','yi'),'יעדן טאָג')
@@ -93,7 +104,8 @@ test('The same marked samples reach each comparison, with per-passage language s
  assert.deepEqual([...engineGroups('mixed',rows)],[['base',[0,2]],['ivrit',[1]]])
  assert.deepEqual([...engineGroups('base',rows)],[['base',[0,1,2]]])
  assert.throws(()=>engineGroups('ivrit',rows),/all-Yiddish/)
- assert.throws(()=>engineGroups('mixed',[rows[0]]),/both Yiddish/)
+ assert.deepEqual([...engineGroups('mixed',[rows[0]])],[['base',[0]]])
+ assert.deepEqual([...engineGroups('mixed',[rows[1]])],[['ivrit',[0]]])
  assert.equal(time('1:06.66'),66.66)
  const texts=['The Rebbe is a serious man.','שפילט זיך נישט ארום!','And…']
  const seen=[],mock=(s,source,target)=>{seen.push([source,target]);return s}

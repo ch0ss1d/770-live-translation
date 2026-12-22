@@ -6,8 +6,8 @@
 
 ## Try a comparison
 
-1. On a desktop browser, choose **Try sample** for an English recording made with speech synthesis, or select a local recording up to 100 MB. Start with a short passage and select the main spoken language. For a language switch, mark the start and the return below the player.
-2. Under **Transcription**, try Whisper Tiny and Whisper Base. Use Yiddish Whisper for a Yiddish clip or **Base + Yiddish** for marked switches. Both columns use identical time ranges.
+1. On a desktop browser, choose **Try sample** for an English recording made with speech synthesis, or select a local recording up to 100 MB. Start with a short passage and select the main spoken language. For mixed speech, choose **Detect switches** or mark the start and return manually.
+2. Under **Transcription**, try Whisper Tiny and Whisper Base. Use Yiddish Whisper for a Yiddish clip or **Base + Yiddish** for detected or marked switches. Both columns use identical time ranges.
 3. Replay a timestamp. Choose **Review transcript** and correct the words. Use **Translate confirmed passages** to send only checked lines to both translators. For separate experiments, you can still compare raw transcripts or paste your own. Pick one target per run. Compare M2M-100 and NLLB-200, then run the other target separately.
 4. Toggle glossary protection to compare the raw models against the glossary-assisted results. The glossary preserves known expressions such as דירה בתחתונים. It translates surrounding fragments separately, which can affect grammar. A fluent reviewer should check the result.
 5. Compare differences and save votes or notes in an export before leaving the page. Local exports can contain sensitive text. Keep them out of version control. **Paste result** can compare outside results or human references without downloading models.
@@ -15,6 +15,19 @@
 The browser fetches Transformers.js from jsDelivr and model files from Hugging Face. Those hosts receive ordinary download requests. Audio decoding, inference and review happen on your device. The site has no recording upload endpoint and uses no paid inference API. Closing or reloading the page loses unsaved comparisons. Model files may stay in the browser cache. For a first run, allow roughly 120 MB for the two smaller speech models, around 760 MB for the optional Yiddish model, and 1.53 GB for both translators, plus runtime and memory overhead. Downloads may be rate limited. Retry later if necessary.
 
 This is a private evaluation. [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) is for noncommercial research. Review each model’s license before any public or commercial rollout.
+
+## Try automatic language detection
+
+Select the language at the start of the clip. Choose **Detect switches** under the player. The first scan needs about 38 MB of downloads for the detector and its runtime. Scanning and speech recognition run locally. You can stop the scan or keep using manual cues if the download fails.
+
+- The default comparison after a scan uses Tiny in A and **Base + Yiddish** in B. B runs Yiddish Whisper on Yiddish and Whisper Base with the corresponding language setting on Hebrew and English. If a column holds pasted text, the lab keeps it and uses the other column for routing. If both hold pasted text, select **Base + Yiddish** yourself to run speech recognition.
+- Check the proposed times. Open **Short or uncertain passages** and replay a timestamp. A language choice there applies only to that interval. Keep the current language for a false alarm. Ashkenazi Loshon Kodesh can sound like Yiddish to the detector. A high score can still be wrong.
+- Choose **Clear scan** to discard generated cues. Changing the clip or starting language also clears them. To fine-tune a boundary, edit **Mark language switches**. Editing converts the list to manual cues. The scanner will never overwrite a nonempty manual list.
+- Choose **Run comparison**. Review automatic changes as well as short quotations before confirming. The JSON export includes the scan decisions and overrides for comparisons that used a scan.
+
+## Rehearse the listener screen
+
+Choose **Preview captions** after confirming a timed transcript or translation. Use **Full screen** where supported. The recording plays from the first confirmed passage. Gaps and held passages stay blank. Stop sharing before closing the preview, which returns to the private review screen. This rehearses timing and readability on a recording. It has no live microphone or remote viewer connection.
 
 ## Review a switch without losing the surrounding talk
 

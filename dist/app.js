@@ -2,6 +2,8 @@ import {searchGlossary,forms,sources,sourceUrl,glossaryVersion} from './glossary
 import {models,languages,glossary,parts,engineGroups,textSegments,time,stamp,differences} from './core.mjs'
 import {parseCues,planWindows,clock} from './timing.mjs'
 import {confirmed,differencesToReview,listenFor,webVTT} from './fidelity.mjs'
+import {detector,routeCues} from './language.mjs'
+import {openPreview} from './caption-preview.mjs'
 const $=id=>document.getElementById(id)
 const icons={
  book:'M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15',
@@ -123,7 +125,10 @@ function openGlossary(focusTerm){
 $('terms').onclick=()=>openGlossary()
 $('help').onclick=()=>{
  const area=modal('How it works')
- area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. For a language switch, pause and mark the start and return under <b>Mark language switches</b>. Base + Yiddish sends only the passages you mark as Yiddish to the specialist on this device.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to replay that passage. Highlights show wording differences. Review prompts can miss errors or flag correct wording. Listen for names, numbers, quotations and changes of meaning. Start from A or B, or type your own correction. Confirm only what you can verify. Hold anything uncertain.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Translate confirmed passages to leave out held and unchecked drafts. Each marked language travels with its line. Text already in the target language is copied unchanged. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection uses fixed captions for selected terms. Matches marked Check context stay in the sentence for the model to translate. Select a match to read its meanings and references. The lab translates pieces around protected terms separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. JSON includes the review decisions for comparisons in this tab. WebVTT contains only confirmed timed lines from the selected comparison. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
+ area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. Use Detect switches to scan on this device. A sustained switch updates the language cues. Base + Yiddish uses the specialist on Yiddish passages and Whisper Base on English and Hebrew. Existing pasted columns stay in place. Check estimates by ear, especially Hebrew quotations with Ashkenazi pronunciation. The detector can mistake them for Yiddish. Short changes keep the existing route until you select an override. For a manual switch, pause and mark the start and return under <b>Mark language switches</b>.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to replay that passage. Highlights show wording differences. Review prompts can miss errors or flag correct wording. Listen for names, numbers, quotations and changes of meaning. Start from A or B, or type your own correction. Confirm only what you can verify. Hold anything uncertain.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Translate confirmed passages to leave out held and unchecked drafts. Each marked language travels with its line. Text already in the target language is copied unchanged. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection uses fixed captions for selected terms. Matches marked Check context stay in the sentence for the model to translate. Select a match to read its meanings and references. The lab translates pieces around protected terms separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Preview captions replays only your confirmed lines on a dark screen. Stop sharing your screen before closing the preview. Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. JSON includes the review decisions for comparisons in this tab. WebVTT contains only confirmed timed lines from the selected comparison. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
+ const ref=make('a','','SpeechBrain VoxLingua107 · ONNX by krut42')
+ ref.href='https://huggingface.co/'+detector.id;ref.target='_blank';ref.rel='noopener noreferrer'
+ area.append(ref,make('br'))
  for(const m of Object.values(models).filter(m=>m.id)){const a=make('a','',m.name);a.href='https://huggingface.co/'+m.id;a.target='_blank';a.rel='noopener noreferrer';area.append(a,'  ')}
 }
 function requestRemove(then){
@@ -135,6 +140,7 @@ function requestRemove(then){
  area.append(tools)
 }
 function clean(){
+ forgetScan()
  stopReplay();audio.pause();audio.removeAttribute('src');audio.load()
  $('cues').value='';$('cuePanel').open=false
  if(track)URL.revokeObjectURL(track.url)
@@ -144,7 +150,7 @@ function clean(){
  warn();svgWave()
 }
 $('remove').onclick=()=>requestRemove(()=>{clean();switchMode('asr')})
-function pick(){if(!loading&&!task)$('file').click()}
+function pick(){if(!loading&&!task&&!scanWorker)$('file').click()}
 $('drop').onclick=e=>{if(!e.target.closest('button'))pick()}
 $('browse').onclick=pick
 $('file').onchange=e=>{const f=e.target.files[0];if(f)requestRemove(()=>loadFile(f));e.target.value=''}
@@ -156,7 +162,7 @@ for(const name of ['dragenter','dragover','dragleave','drop'])$('drop').addEvent
 window.addEventListener('dragover',e=>e.preventDefault())
 window.addEventListener('drop',e=>e.preventDefault())
 async function loadFile(file){
- if(loading||task)return
+ if(loading||task||scanWorker)return
  if(file&&file.size>100*1024*1024)return warn('Choose a recording under 100 MB. A short excerpt is ideal for this test.')
  loading=true;warn();lock();$('browse').textContent='Reading audio…'
  try{
@@ -234,17 +240,143 @@ audio.ontimeupdate=()=>{
  for(const el of $('results').children)el.classList.toggle('active',audio.currentTime>=Number(el.dataset.start)&&audio.currentTime<Number(el.dataset.end))
 }
 $('here').onclick=()=>{$('start').value=clock(audio.currentTime);changeRange()}
-function changeRange(){warn();update();draw()}
+function changeRange(){forgetScan();warn();update();draw()}
 $('start').onchange=()=>{const t=time($('start').value);if(Number.isFinite(t))$('start').value=clock(t);changeRange()}
 $('clip').onchange=changeRange
-$('cues').oninput=changeRange
+$('cues').oninput=()=>{forgetScan(true);changeRange()}
 $('addCue').onclick=()=>{
  try{
   const cues=parseCues($('cues').value),start=Number(audio.currentTime.toFixed(3))
   const rows=cues.filter(c=>c.start!==start).concat({start,lang:$('cueLang').value}).sort((a,b)=>a.start-b.start)
+  forgetScan(true)
   $('cues').value=rows.map(c=>clock(c.start)+' '+c.lang).join('\n')
   changeRange()
  }catch(e){warn(e.message)}
+}
+// Scanning is optional. A manual edit takes ownership of the generated cue list.
+let scan=null,scanWorker=null,scanTimer,beforeScan
+function scanKey(plan){
+ if(!plan)return ''
+ return JSON.stringify([plan.detector?.revision||detector.revision,plan.switches,plan.reviews])
+}
+function forgetScan(keepCues=false){
+ if(scan&&!keepCues){
+  $('cues').value=''
+  if(beforeScan){
+   activeKeys.asr=beforeScan
+   if(mode==='asr')renderSlots()
+  }
+ }
+ beforeScan=null
+ scan=null
+ $('scanList').replaceChildren()
+ $('scanStatus').textContent=''
+ $('resetScan').hidden=true
+ $('detect').hidden=false
+}
+function endScan(message){
+ clearTimeout(scanTimer)
+ scanWorker?.terminate()
+ scanWorker=null
+ $('scanStatus').textContent=message
+ $('detect').textContent='Detect switches'
+ lock();renderReview()
+}
+function showScan(){
+ const {switches,reviews,total,elapsed,voiced}=scan
+ const cues=routeCues(scan,scan.initial)
+ $('cues').value=cues.map(c=>clock(c.start)+' '+c.lang).join('\n')
+ $('detect').hidden=true
+ $('resetScan').hidden=false
+ const list=$('scanList')
+ list.replaceChildren()
+ const status=!voiced?'No clear sound.':switches.length+' automatic changes · '+reviews.length+' to check'
+ $('scanStatus').textContent=status+' · '+total+' windows in '+(elapsed/1000).toFixed(1)+' s after setup'
+ const route=make('div','route')
+ route.append(make('strong','','Passages'))
+ const spans=cues[0]?.start===scan.start?cues:[{start:scan.start,lang:scan.initial},...cues]
+ for(const {start,lang} of spans){
+  const label=make('span')
+  label.dataset.lang=lang
+  label.dataset.time=clock(start)
+  route.append(label)
+ }
+ list.append(route)
+ if(switches.length){
+  const timing=make('details')
+  timing.append(make('summary','','When could the detector tell?'))
+  timing.append(make('p','','The estimated start uses buffered speech. The decision time shows how much audio was needed, before processing and translation.'))
+  for(const s of switches)timing.append(make('p','',languages[s.lang]+' · estimated start '+clock(s.start)+' · decision at '+clock(s.decided)))
+  list.append(timing)
+ }
+ if(reviews.length){
+  const d=make('details','uncertain')
+  d.open=reviews.length<=8
+  d.append(make('summary','','Short or uncertain passages ('+reviews.length+')'))
+  d.append(make('p','','Replay each estimate. The current language continues unless you choose a different one. You can refine the times below.'))
+  for(const r of reviews){
+   const row=make('div','cueReview')
+   const listen=btn('','link',()=>replay({start:Math.max(scan.start,r.start-.35),end:Math.min(scan.end,r.end+.35)}))
+   listen.innerHTML=icon('play',13)+clock(r.start)+' – '+clock(r.end)
+   const select=make('select')
+   select.ariaLabel='Language override at '+clock(r.start)
+   select.append(option('','Keep current'),...Object.keys(languages).map(k=>option(k,languages[k])))
+   select.value=r.override||''
+   select.onchange=()=>{
+    r.override=select.value
+    const open=d.open
+    showScan()
+    list.querySelector('.uncertain').open=open
+    list.querySelectorAll('select')[reviews.indexOf(r)].focus({preventScroll:true})
+   }
+   row.append(listen,make('small','','Check '+r.choices.map(k=>languages[k]).join(' / ')),select)
+   d.append(row)
+  }
+  list.append(d)
+ }
+ update()
+}
+$('resetScan').onclick=()=>{forgetScan();update()}
+$('detect').onclick=()=>{
+ if(scanWorker){endScan('Scan stopped.');return}
+ if(!track||loading||task)return
+ const clip=interval()
+ if(!clip||clip.end-clip.start<2)return warn('Choose a passage of at least two seconds.')
+ if($('cues').value.trim()){
+  $('cuePanel').open=true
+  return warn('Your cues are still in place. Clear the cue field to run automatic detection.')
+ }
+ warn()
+ const initial=language()
+ const fail=()=>endScan('Detection could not finish. Check model downloads or mark the switches manually.')
+ try{
+  const w=scanWorker=new Worker(new URL('./detect.js',import.meta.url),{type:'module'})
+  const arm=()=>{clearTimeout(scanTimer);scanTimer=setTimeout(fail,120000)}
+  w.onerror=e=>{e.preventDefault();if(scanWorker===w)fail()}
+  w.onmessage=({data})=>{
+   if(scanWorker!==w)return
+   if(data.type==='progress'){
+    arm()
+    $('scanStatus').textContent='Checking speech · '+data.done+' of '+data.total+' windows'
+    return
+   }
+   if(data.type!=='complete')return fail()
+   endScan('')
+   scan={...clip,initial,...data.plan}
+   beforeScan=[...activeKeys.asr]
+   // Keep pasted results in their own columns, including their drafts.
+   const [a,b]=beforeScan
+   if(b==='import')activeKeys.asr=[a==='import'?a:'mixed',b]
+   else activeKeys.asr=[a==='import'?a:'tiny','mixed']
+   renderSlots();showScan()
+  }
+  const pcm=track.pcm.slice(Math.round(clip.start*16000),Math.round(clip.end*16000))
+  $('scanStatus').textContent='Loading detector on this device…'
+  $('detect').textContent='Stop scan'
+  lock();arm()
+  $('review').hidden=true
+  w.postMessage({pcm,initial,from:clip.start},[pcm.buffer])
+ }catch{fail()}
 }
 function targets(){
  const keep=$('target').value
@@ -255,7 +387,7 @@ function targets(){
  if(language()!=='yi')activeKeys.asr=activeKeys.asr.map((k,i)=>k==='ivrit'?(activeKeys.asr[1-i]==='base'?'tiny':'base'):k)
 }
 function switchMode(key){
- if(task)return
+ if(task||scanWorker)return
  mode=key;warn();targets()
  for(const k of ['asr','mt'])$(k).setAttribute('aria-pressed',String(k===key))
  $('source').hidden=$('to').hidden=mode!=='mt'
@@ -266,6 +398,7 @@ function switchMode(key){
 $('asr').onclick=()=>switchMode('asr')
 $('mt').onclick=()=>switchMode('mt')
 $('lang').onchange=()=>{
+ if(scan)forgetScan()
  if(mode==='mt'&&sourceTiming){
   reviewOrigin=null;sourceTiming=sourceTiming.map(({lang,...s})=>s)
   sourceName='Language override'
@@ -288,6 +421,7 @@ function renderSlots(){
   for(const [k,m] of Object.entries(models))if((!m.kind||m.kind===mode)&&(!m.only||m.only===language()))sel.add(option(k,m.name))
   sel.value=key
   sel.onchange=()=>{
+   if(mode==='asr')beforeScan=null
    if(sel.value!=='import'&&sel.value===selected()[1-i])selected()[1-i]=key
    selected()[i]=sel.value;renderSlots();update()
   }
@@ -298,13 +432,14 @@ function renderSlots(){
    t.oninput=()=>{drafts[mode][i]=t.value;renderReview()};slot.append(t)
   }else{
    const meta=make('div','meta')
-   meta.innerHTML=icon('box',16)+'~'+model.mb+' MB<span class="sep"></span><span class="extra">'+(key==='mixed'?'Marked switches':model.only?'Yiddish only':mode==='mt'?'Translation':'Multilingual')+'</span>'
+   meta.innerHTML=icon('box',16)+'~'+model.mb+' MB<span class="sep"></span><span class="extra">'+(key==='mixed'?'Language cues':model.only?'Yiddish only':mode==='mt'?'Translation':'Multilingual')+'</span>'
    slot.append(meta)
   }
   $('slots').append(slot)
  })
 }
 function setSource(run,i){
+ if(scanWorker||task)return
  const arr=i==null?confirmed(run):run.segments.map((seg,k)=>({...seg,text:run.outputs[i].lines[k]||''})).filter(seg=>seg.text)
  if(!arr.length)return announce('There is no recognized speech to use yet.')
  reviewOrigin=i==null?run.reviews:null
@@ -339,7 +474,7 @@ function refreshSource(){
   if(lines.length!==sourceTiming.length||lines.some(l=>!l.trim()))info.textContent='Restore '+sourceTiming.length+' nonempty lines to keep timing, or detach timing to translate as plain text.'
   $('use').append(btn('Detach timing','smallbtn',()=>{sourceTiming=null;reviewOrigin=null;sourceName='Edited text';targets();update()}))
  }
- const latest=runs.find(r=>r.mode==='asr'&&r.lang===language()&&r.cues===$('cues').value.trim()&&r.segments[0].start===interval()?.start&&r.segments.at(-1).end===interval()?.end)
+ const latest=runs.find(r=>r.mode==='asr'&&r.lang===language()&&r.cues===$('cues').value.trim()&&scanKey(r.detection)===scanKey(scan)&&r.segments[0].start===interval()?.start&&r.segments.at(-1).end===interval()?.end)
  if(latest&&confirmed(latest).length)$('use').append(btn('Use confirmed','smallbtn',()=>setSource(latest)))
  if(latest)latest.outputs.forEach((out,i)=>{if(out.lines.some(Boolean))$('use').append(btn('Use '+letters[i],'smallbtn',()=>setSource(latest,i)))})
  if(track?.example&&language()==='en')$('use').append(btn('Use sample text','smallbtn',()=>{reviewOrigin=null;$('sourceText').value=sampleText;sourceTiming=[{text:sampleText,start:0,end:track.duration}];sourceName='Sample script';targets();update()}))
@@ -347,23 +482,37 @@ function refreshSource(){
 function update(){
  const c=interval()
  $('bounds').textContent=c?clock(c.start)+' – '+clock(c.end):'Enter a valid start time'
- $('cuePanel').hidden=mode!=='asr'
+ $('scanPanel').hidden=$('cuePanel').hidden=mode!=='asr'
  const cues=$('cues').value.trim()
  $('cueCount').textContent=cues?' · '+cues.split(/\n/).filter(row=>row.trim()).length+' marked':''
- const downloads=new Set(selected().flatMap(k=>k==='mixed'?['ivrit','base']:[k]))
+ if(mode==='asr'&&scan){
+  const slot=selected().indexOf('mixed')
+  for(const label of $('scanList').querySelectorAll('.route span')){
+   const {lang,time}=label.dataset
+   label.textContent=time+'  '+languages[lang]+(slot<0?'':' · '+letters[slot]+' uses '+(lang==='yi'?'Yiddish Whisper':'Base'))
+  }
+ }
+ let routed=['ivrit','base']
+ if(mode==='asr'&&track&&c&&selected().includes('mixed')){
+  try{routed=[...engineGroups('mixed',readSegments()).keys()]}catch{/* A manual cue may be incomplete. */}
+ }
+ const downloads=new Set(selected().flatMap(k=>k==='mixed'?routed:[k]))
  const mb=[...downloads].reduce((sum,k)=>sum+models[k].mb,0)
  $('size').textContent=mb?'First download · about '+(mb>=1000?(mb/1000).toFixed(2)+' GB':mb+' MB')+' of models':'Compare pasted results'
  $('note').textContent=mb?mb>=600?'Use a desktop on Wi-Fi. Models run one at a time.':'Plus browser runtime. Downloaded files can be cached.':'No model download needed.'
+ if(selected().includes('mixed')&&routed.length===1&&selected().includes(routed[0]))
+  $('note').textContent='Both columns use '+models[routed[0]].name+' throughout this clip. Pick a different engine to compare.'
  $('run').innerHTML=icon('compare',19)+(mb?'Run comparison':'Compare text')
  refreshSource();renderReview()
 }
 function lock(){
- for(const el of document.querySelectorAll('#slots select,#slots textarea,#lang,#target,#sourceText,#protect,#use button,#start,#clip,#here,#cueLang,#cues,#addCue,#remove,#asr,#mt,#file,#browse,#sample'))el.disabled=!!task||loading
- $('run').disabled=loading
+ for(const el of document.querySelectorAll('#slots select,#slots textarea,#lang,#target,#sourceText,#protect,#use button,#start,#clip,#here,#cueLang,#cues,#addCue,#remove,#asr,#mt,#file,#browse,#sample'))el.disabled=!!task||loading||!!scanWorker
+ for(const el of document.querySelectorAll('#detect,#resetScan,#scanList select'))el.disabled=!!task||loading
+ $('run').disabled=loading||!!scanWorker
 }
 function runId(){
  const range=interval()
- return JSON.stringify([mode,language(),mode==='mt'?[$('target').value,$('sourceText').value,$('protect').checked,sourceTiming?.map(s=>[s.start,s.end,s.lang]),sourceName]:[range,$('cues').value.trim()],selected(),selected().map((k,i)=>k==='import'?drafts[mode][i]:null)])
+ return JSON.stringify([mode,language(),mode==='mt'?[$('target').value,$('sourceText').value,$('protect').checked,sourceTiming?.map(s=>[s.start,s.end,s.lang]),sourceName]:[range,$('cues').value.trim(),scanKey(scan)],selected(),selected().map((k,i)=>k==='import'?drafts[mode][i]:null)])
 }
 const current=()=>runs.find(r=>r.id===runId())
 function combined(out){return out.lines.filter(t=>t?.trim()).join('\n')}
@@ -438,6 +587,7 @@ function processOne(run,i,job,key,indices){
  })
 }
 async function compare(){
+ if(scanWorker)return
  if(task){task.stopped=true;task.cancel?.();return}
  warn()
  let segments,outputs,groups
@@ -456,6 +606,7 @@ async function compare(){
  async function begin(){
   const run={id,mode,lang:language(),keys:[...selected()],target:mode==='mt'?$('target').value:null,protect:mode==='mt'&&$('protect').checked,
     source:mode==='mt'?sourceName:null,cues:mode==='asr'?$('cues').value.trim():undefined,
+    detection:mode==='asr'&&scan?{...structuredClone(scan),detector}:undefined,
     segments,outputs,reviews:segments.map(()=>({state:'pending',text:''})),vote:'',notes:'',created:new Date().toISOString()}
   runs.unshift(run)
   const job={stopped:false};task=job;lock()
@@ -534,6 +685,8 @@ function updateReviewActions(run){
  $('reviewActions').hidden=!!task
  const n=confirmed(run).length,held=run.reviews.filter(r=>r.state==='held').length
  $('reviewCount').textContent=n+' of '+run.segments.length+' confirmed · '+held+' held'
+ $('preview').hidden=!track||!confirmed(run).some(s=>s.start!=null)
+ $('preview').onclick=()=>{stopReplay();openPreview(audio,confirmed(run),run.target)}
  $('useReviewed').hidden=run.mode!=='asr'
  $('useReviewed').disabled=!n
  $('useReviewed').onclick=()=>setSource(run)
@@ -542,6 +695,11 @@ function reviewPassage(run,j){
  const box=make('section','passageReview'),r=run.reviews[j],source=run.segments[j].text
  const [a,b]=run.outputs.map(out=>out.lines[j]||'')
  const notes=new Set([a,b,source||''].flatMap(line=>listenFor(line)))
+ const seg=run.segments[j]
+ if(run.detection?.switches.some(s=>s.start>=seg.start&&s.start<seg.end))
+  notes.add('Automatic change to '+languages[seg.lang]+'. Replay to verify the language and start time.')
+ if(run.detection?.reviews.some(r=>!r.override&&r.start<seg.end&&seg.start<r.end))
+  notes.add('Possible language switch. Check the marked passage before confirming.')
  if(run.mode==='asr'){
   const lang=run.segments[j].lang||run.lang
   const script=lang==='en'?/[a-z]/i:/[א-ת]/

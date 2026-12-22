@@ -216,3 +216,31 @@ button.chip.check-context{background:#f4f4f8;color:#464c69}
 .editor[data-state="confirmed"] summary{color:var(--green)}
 .editor .confirm{color:var(--green);background:#e3f7f1;border-color:#c4eae1}
 #results .time{flex-wrap:wrap}
+
+/* Screen sharing shows only confirmed captions and playback controls. */
+dialog.captionPreview{inset:0;margin:0;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0;overflow:hidden}
+dialog.captionPreview,dialog.captionPreview::backdrop,.captionPreview .projector{background:#080b12;color:#fff}
+.captionPreview .projector{width:100%;height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:1rem;padding:4vh 5vw max(1rem,env(safe-area-inset-bottom))}
+.captionPreview p{align-self:center;min-width:0;max-height:100%;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;text-align:center;text-wrap:pretty;font:550 clamp(2rem,4.6vw,5.5rem)/1.36 system-ui,sans-serif}
+.captionPreview p.medium{font-size:clamp(1.6rem,3.5vw,4rem)}
+.captionPreview p.small{font-size:clamp(1.3rem,2.6vw,3.5rem)}
+.captionPreview p.compact{font-size:clamp(1.05rem,2vw,2.6rem)}
+.captionPreview .projector>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;transition:opacity .18s}
+.captionPreview .quiet>div{opacity:0}
+.captionPreview button{font-size:.95rem;background:#202637;color:#fff;border:1px solid #475168}
+#scanPanel{border-top:1px solid #ececf4;margin-top:12px;padding-top:15px}
+#scanPanel .flex{flex-wrap:wrap;gap:12px}
+#scanPanel strong{font-size:.96rem}
+#scanPanel .term-status{margin-left:3px}
+#scanPanel p,#scanStatus{font-size:.88rem;color:var(--muted);margin:4px 0;max-width:670px}
+#detect{font-size:.9rem;min-height:41px}
+#scanStatus:not(:empty){margin-top:14px;color:var(--green)}
+.route,.cueReview{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.route{margin:12px 0 6px}
+#scanPanel .route strong{font-size:.88rem}
+.route span{font-size:.84rem;padding:4px 9px;background:var(--highlight);color:#493598;border-radius:7px}
+#scanPanel summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem;padding:7px 0}
+.cueReview{border-top:1px solid #ececf4;padding:6px 0}
+.cueReview select{margin-left:auto;font-size:.87rem;min-height:35px;padding-block:5px}
+.cueReview .link{font-variant-numeric:tabular-nums}
+@media(max-width:570px){.cueReview small{order:3;width:100%}.cueReview select{font-size:.86rem;padding-left:6px;padding-right:26px;background-position:right 6px center}}
