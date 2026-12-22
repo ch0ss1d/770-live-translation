@@ -9,7 +9,7 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 | Recorded Hebrew | ivrit.ai Hebrew Whisper Large V3 as the baseline | It made the fewest edits on the scored clip but dropped the reference to the Rebbe. |
 | Recorded Yiddish and mixed speech | Start with Sofer for the Yiddish kapitel and Gemini Transcribe 1 for English drafts. Compare with Yiddish specialists on short switches. | Only Sofer clearly caught 119 on the Braun excerpt. Gemini skipped a key Yiddish idiom. We need new speakers and real hall noise. |
 | Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
-| Live captions | Replay at speaking speed with a continuous multilingual draft and parallel specialist checks. Compare Gladia Solaria-1 and Zipformer2 where permitted. | We have no measurement yet of the delay from a spoken phrase to a stable translation in both target languages. |
+| Live captions | Keep a reviewer in control. Compare Gemini Transcribe Live 1 against the two 1× replays below, then try parallel specialist checks. | Both engines lost important wording. We have yet to measure the delay from a spoken phrase to stable translations on screen. |
 
 [Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
 
@@ -17,18 +17,22 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 
 ### Normal-speed streaming comparison
 
-**December 22, 2026 · In progress.** [The same four files](#what-we-learned-from-sofer) total 196.37 seconds. Their checksums match the earlier cuts. We played each recording separately at normal speed without hints or supplied answers. Only Zeira comes from the target 770 event. We measured speech recognition. Translation, reviewer and display delays are still unmeasured.
+**December 22, 2026 · Two of three engines tested.** Neither preserved the Rebbe’s role on the 770 recording, the kapitel number, the Yiddish negation or the full Hebrew quotation. Keep these drafts off the audience screen until a reviewer checks them.
+
+We replayed [the same four files](#what-we-learned-from-sofer) separately at 1× with no vocabulary hints or supplied answers. Their checksums match the earlier cuts. They total 196.37 seconds and only Zeira comes from the target 770 event. We used local CPU time and free Gladia credit. These are phrase checks on speech recognition. We did not measure translation, review or display delays.
 
 #### Local EmbeddingGemma 2 ASR
 
-[MaorB’s streaming model](https://huggingface.co/MaorB/embeddinggemma-2-asr-hebrew-english-streaming/tree/069665d8c5b80566180735ccd59eb3f67f7226f7) supports Hebrew and English. Braun tests how it handles unsupported Yiddish. First text can be part of a word. Finish is the time from playback start until the recognizer finished processing all audio. The final column subtracts the recording length.
+[MaorB’s streaming model](https://huggingface.co/MaorB/embeddinggemma-2-asr-hebrew-english-streaming/tree/069665d8c5b80566180735ccd59eb3f67f7226f7) supports Hebrew and English. Braun tests unsupported Yiddish. First text is measured from playback start and can be a word fragment. Finish delay is the time from the end of the audio until the recognizer finished processing it.
 
-| Recording | Audio | First text | Finish | After audio ended |
-| --- | ---: | ---: | ---: | ---: |
-| Zeira | 9.18 s | 2.11 s | 11.94 s | 2.76 s |
-| Braun | 12.00 s | 2.64 s | 14.28 s | 2.28 s |
-| Paltiel | 59.35 s | 1.99 s | 64.31 s | 4.96 s |
-| Tanya 36 | 115.84 s | 1.96 s | 125.62 s | 9.78 s |
+| Recording | Audio | First text, 480 ms chunks | First text, 960 ms chunks | Finish delay, 480 ms | Finish delay, 960 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Zeira | 9.18 s | 2.11 s | 2.50 s | 2.76 s | 1.14 s |
+| Braun | 12.00 s | 2.64 s | 2.70 s | 2.28 s | 0.79 s |
+| Paltiel | 59.35 s | 1.99 s | 2.59 s | 4.96 s | 0.83 s |
+| Tanya 36 | 115.84 s | 1.96 s | 2.42 s | 9.78 s | 0.89 s |
+
+**The larger chunks kept pace.** The first text appeared 0.06–0.60 s later, but on Tanya the delay at the end fell from 9.78 s to 0.89 s. All four final transcripts were identical across the two runs, including the errors.
 
 **What listeners would miss**
 
@@ -37,14 +41,28 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 - **Paltiel** — The English about a serious man survived. The negation in שפילט זיך נישט ארום and the Monday and Thursday pair were lost.
 - **Tanya 36** — The quotation became דיל בתחתו. The later explanation about a dwelling in the lower realms conveyed the idea. It cannot serve as a verbatim quotation. The Alter Rebbe’s name was garbled too.
 
-**Timing check.** Fast mode used two CPU threads with PyTorch 2.11.0 and Transformers 5.19.0. After loading and a silence warm-up, each file started a fresh session. A separate clock released 480 ms chunks of 16 kHz mono PCM only after their audio time had elapsed, including the last partial chunk. Across 411 chunks, none arrived early and 95% arrived within 1.2 ms of schedule. At the 95th percentile, the recognizer started processing a chunk 7.52 s late. The input kept pace but the model accumulated a backlog. A separate two-clip trial of accurate mode with four threads and 240 ms chunks finished 7.41 s late on Zeira and 7.18 s late on Braun. Those settings changed together.
+**Timing check.** Both fast-mode runs used two CPU threads, PyTorch 2.11.0 and Transformers 5.19.0. After a silence warm-up, each file started a fresh session. A separate clock released 16 kHz mono PCM chunks only after their audio time elapsed. Processing took longer than the chunk duration for 304 of 408 full chunks at 480 ms and 0 of 202 at 960 ms. Across all chunks including short tails, the 95th percentile delay from each scheduled chunk end to the return of the processing call fell from 8.05 s to 0.81 s. This measures backlog and computation. It cannot tell us when a particular spoken word appeared.
 
-#### Hosted live tests
+A separate two-clip trial of accurate mode with four threads and 240 ms chunks finished 7.41 s late on Zeira and 7.18 s late on Braun. Those settings changed together.
 
-- **Gladia Solaria-1** — The U.S. dashboard’s real-time file replay confirmed Solaria-1 on Zeira, with English, Hebrew and Yiddish switching enabled. Partial results were on. Vocabulary hints, diarization, translation and entity recognition were off. The first visible fragment appeared about 1.2 s after the live timer appeared. It initially suggested thanks in Hebrew. The completed transcript kept Yerushalayim, dropped the Rebbe and labeled the closing toast as English “Thank you.” The other three replays are pending.
-- **Gemini Transcribe Live 1** — Google requested fresh account verification. No live results yet. The older Gemini Transcribe 1 numbers below are for completed files.
+#### Gladia Solaria-1 Live
 
-The dashboard and local measurements use different clocks. Do not rank engines by these timings alone. Keep the captions under review and verify every quotation against the audio.
+The U.S. dashboard’s real-time file replay confirmed `solaria-1` on all four recordings. We enabled English, Hebrew and Yiddish together with code switching and partial results. Custom vocabulary, diarization, entity recognition and translation were off.
+
+| Recording | Median word latency | Median final latency | What reached the final transcript |
+| --- | ---: | ---: | --- |
+| Zeira | — | — | Kept Yerushalayim, dropped the Rebbe and turned the closing לחיים into an English “Thank you.” |
+| Braun | 227 ms | 274 ms | Both segments were labeled English. Lost the kapitel, 119 and the connection to the Rebbe. |
+| Paltiel | 214 ms | 619 ms | All 21 segments were labeled English. Later references to Hei Teves and Yom Tov were recognizable. It kept “the Rebbe is a serious man” but omitted “he doesn’t fool around” and lost the Monday and Thursday pair. |
+| Tanya 36 | 210 ms | 730 ms | Correctly switched to Hebrew at 1:40, garbled דירה בתחתונים, then switched back at 1:45 and retained the English explanation. Earlier it wrote “Galus” where the speaker meant hisgalus (revelation), even as it kept “revelation” in English. |
+
+The medians are the dashboard’s own word and final latency readings at session end. We missed the final medians for Zeira. The first fragment appeared about 1.2 s after its live timer appeared and suggested thanks in Hebrew. None of these timings measures time to a correct, stable translation. They cannot be compared directly with the local model’s finish delays.
+
+#### Gemini Transcribe Live 1
+
+Google requested fresh account verification before testing. No live result is available yet. The Gemini Transcribe 1 results below used completed files.
+
+**Next live check.** Replay these four files through the free Gemini live model. Then test whether a parallel Yiddish specialist can recover the 6.66–8.30 s idiom in Paltiel without dropping surrounding English. Time the delay from the end of each phrase to the approved translations on screen. A correct language label alone would have passed the Tanya switch while leaving the quotation wrong.
 
 ### Automatic language switches and screen rehearsal
 
@@ -68,7 +86,7 @@ We used [VoxLingua107 ECAPA int8](https://huggingface.co/krut42/voice-lid-ecapa-
 
 ### Recorded speech
 
-We ran the same [four excerpts used for Sofer](#what-we-learned-from-sofer) through Gemini Transcribe 1 in Google AI Studio and Gladia Solaria-1 in the recorded-file dashboard. Only Rabbi Zeira’s 9.18 seconds came from the 770 event. We checked selected phrases against the earlier listening notes. The available references were incomplete, so we have no new word error rates. API and streaming performance remain untested.
+We ran the same [four excerpts used for Sofer](#what-we-learned-from-sofer) through Gemini Transcribe 1 in Google AI Studio and Gladia Solaria-1 in the recorded-file dashboard. Only Rabbi Zeira’s 9.18 seconds came from the 770 event. We checked selected phrases against the earlier listening notes. The available references were incomplete, so we have no new word error rates. See the [separate live replays](#normal-speed-streaming-comparison) for streaming results.
 
 | What the listener needs to hear | Gemini Transcribe 1 | Gladia Solaria-1 |
 | --- | --- | --- |
@@ -247,7 +265,7 @@ Ask reviewers to score the meaning before they see the model name. Report the nu
 
 | Candidate | Role | What to verify |
 | --- | --- | --- |
-| [Gladia Solaria-1](https://eu.docs.gladia.io/languages/supported-languages/) | Compare live output against the Hebrew timing baseline and the recorded-file results above. Test [code switching](https://docs.gladia.io/chapters/language/code-switching) with English, Hebrew and Yiddish enabled together. | Only certain deployments serve this model live. Log the model actually served. Test short quotes as well as whole sentences. Confirm [data settings](https://www.gladia.io/security) and costs first. |
+| [Gladia Solaria-1](https://eu.docs.gladia.io/languages/supported-languages/) | Repeat the [live comparison](#normal-speed-streaming-comparison) with a parallel Yiddish specialist. | Check whether [code switching](https://docs.gladia.io/chapters/language/code-switching) misses short Yiddish phrases on new speakers. Confirm [data settings](https://www.gladia.io/security) and costs first. |
 | [Gemini Transcribe 1](https://aistudio.google.com/prompts/new_chat?model=gemini-transcribe-1) | Compare English drafts on new speakers with and without vocabulary hints. | Score short Yiddish switches and Hebrew quotations separately. Check whether hints introduce words the speaker never said. |
 | [3Yiddish Frontier v4](https://huggingface.co/TripleU613/3Yiddish-Frontier-v4) | Repeat the direct English and two-step comparison on unseen Yiddish speakers. | The model card lists a noncommercial license. The quantized model ran with memory-mapped weights on a shared CPU with 9.7 GiB of RAM. Direct English took about 464 seconds for 12 seconds of speech on that machine. |
 | [Sofer API](https://docs.sofer.ai/api-reference/transcribe/create-transcription.md) | Compare file results with the website and investigate a second pass after the event. | The documented default for individual v1 submissions is 50 files per UTC hour. Five-second clips would require 720 files per hour. Confirm a streaming option with the provider before designing around it. |
