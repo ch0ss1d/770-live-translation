@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '3be7c345df6a3e62c27dce7f7869daed077b5202' && github.run_attempt == 1
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '9cc5273f266706c5b63b1056ce62683b0770da03' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 19
     steps:
