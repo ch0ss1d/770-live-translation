@@ -11,9 +11,40 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 | Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
 | Live captions | Replay at speaking speed with a continuous multilingual draft and parallel specialist checks. Compare Gladia Solaria-1 and Zipformer2 where permitted. | We have no measurement yet of the delay from a spoken phrase to a stable translation in both target languages. |
 
-[December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+[Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
 
 ## December 22 results
+
+### Normal-speed streaming comparison
+
+**December 22, 2026 · In progress.** [The same four files](#what-we-learned-from-sofer) total 196.37 seconds. Their checksums match the earlier cuts. We played each recording separately at normal speed without hints or supplied answers. Only Zeira comes from the target 770 event. We measured speech recognition. Translation, reviewer and display delays are still unmeasured.
+
+#### Local EmbeddingGemma 2 ASR
+
+[MaorB’s streaming model](https://huggingface.co/MaorB/embeddinggemma-2-asr-hebrew-english-streaming/tree/069665d8c5b80566180735ccd59eb3f67f7226f7) supports Hebrew and English. Braun tests how it handles unsupported Yiddish. First text can be part of a word. Finish is the time from playback start until the recognizer finished processing all audio. The final column subtracts the recording length.
+
+| Recording | Audio | First text | Finish | After audio ended |
+| --- | ---: | ---: | ---: | ---: |
+| Zeira | 9.18 s | 2.11 s | 11.94 s | 2.76 s |
+| Braun | 12.00 s | 2.64 s | 14.28 s | 2.28 s |
+| Paltiel | 59.35 s | 1.99 s | 64.31 s | 4.96 s |
+| Tanya 36 | 115.84 s | 1.96 s | 125.62 s | 9.78 s |
+
+**What listeners would miss**
+
+- **Zeira** — ויאמר בראשינו displaced והרבי בראשנו. The listener loses the Rebbe leading us to Yerushalayim.
+- **Braun** — Part of the reference to the Rebbe’s kapitel was recognizable. No clear קי״ט (119).
+- **Paltiel** — The English about a serious man survived. The negation in שפילט זיך נישט ארום and the Monday and Thursday pair were lost.
+- **Tanya 36** — The quotation became דיל בתחתו. The later explanation about a dwelling in the lower realms conveyed the idea. It cannot serve as a verbatim quotation. The Alter Rebbe’s name was garbled too.
+
+**Timing check.** Fast mode used two CPU threads with PyTorch 2.11.0 and Transformers 5.19.0. After loading and a silence warm-up, each file started a fresh session. A separate clock released 480 ms chunks of 16 kHz mono PCM only after their audio time had elapsed, including the last partial chunk. Across 411 chunks, none arrived early and 95% arrived within 1.2 ms of schedule. At the 95th percentile, the recognizer started processing a chunk 7.52 s late. The input kept pace but the model accumulated a backlog. A separate two-clip trial of accurate mode with four threads and 240 ms chunks finished 7.41 s late on Zeira and 7.18 s late on Braun. Those settings changed together.
+
+#### Hosted live tests
+
+- **Gladia Solaria-1** — The U.S. dashboard’s real-time file replay confirmed Solaria-1 on Zeira, with English, Hebrew and Yiddish switching enabled. Partial results were on. Vocabulary hints, diarization, translation and entity recognition were off. The first visible fragment appeared about 1.2 s after the live timer appeared. It initially suggested thanks in Hebrew. The completed transcript kept Yerushalayim, dropped the Rebbe and labeled the closing toast as English “Thank you.” The other three replays are pending.
+- **Gemini Transcribe Live 1** — Google requested fresh account verification. No live results yet. The older Gemini Transcribe 1 numbers below are for completed files.
+
+The dashboard and local measurements use different clocks. Do not rank engines by these timings alone. Keep the captions under review and verify every quotation against the audio.
 
 ### Automatic language switches and screen rehearsal
 
