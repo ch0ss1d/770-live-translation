@@ -1,17 +1,42 @@
 # 770 Translation · Should we train our own AI model?
 
-**December 21, 2026 · Keep testing existing models.** Use them to draft captions for a fluent reviewer. Unattended live captions at 770 are still too risky. A caption can sound convincing while changing who the speaker is talking about.
+**December 22, 2026 · Keep testing existing models with a fluent reviewer.** Hold off on training a model or publishing unattended captions. Even a smooth translation can omit the Rebbe, change a chapter number or reverse the point of a Yiddish expression.
 
 Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, even when a speaker changes language mid-sentence. Two separate decisions matter. Can the system hear the words accurately in a crowded room? Can it translate their meaning quickly enough for a listener to follow?
 
 | Task | What we would use for the next test | What remains uncertain |
 | --- | --- | --- |
-| Recorded Hebrew | ivrit.ai Hebrew Whisper Large V3 as the baseline | It made the fewest edits on one clip but dropped the Rebbe’s name. |
-| Recorded Yiddish and mixed speech | Sofer for both, with ivrit.ai Yiddish on Yiddish passages | Sofer preserved a difficult chapter number. We need more speakers and real hall noise. |
-| Translation | Compare Sofer, a translator given a Chabad glossary, and the lab’s existing models on the same text | Sofer translated its own transcripts. The earlier translators received corrected text. We cannot rank them fairly yet. |
+| Recorded Hebrew | ivrit.ai Hebrew Whisper Large V3 as the baseline | It made the fewest edits on the scored clip but dropped the reference to the Rebbe. |
+| Recorded Yiddish and mixed speech | Start with Sofer for the Yiddish kapitel and Gemini Transcribe 1 for English drafts. Compare with Yiddish specialists on short switches. | Only Sofer clearly caught 119 on the Braun excerpt. Gemini skipped a key Yiddish idiom. We need new speakers and real hall noise. |
+| Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
 | Live captions | Test Gladia Solaria-1 on a supported deployment. Keep Zipformer2 as a Hebrew timing comparison. | We have no measurement yet of the delay from a spoken phrase to a stable translation in both target languages. |
 
-[Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+[December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+
+## December 22 results
+
+### Recorded speech
+
+We ran the same [four excerpts used for Sofer](#what-we-learned-from-sofer) through Gemini Transcribe 1 in Google AI Studio and Gladia Solaria-1 in the recorded-file dashboard. Only Rabbi Zeira’s 9.18 seconds came from the 770 event. We checked selected phrases against the earlier listening notes. The available references were incomplete, so we have no new word error rates. API and streaming performance remain untested.
+
+| What the listener needs to hear | Gemini Transcribe 1 | Gladia Solaria-1 |
+| --- | --- | --- |
+| **Zeira · Hebrew** — והרבי בראשנו, “with the Rebbe leading us” | Heard Yerushalayim but dropped the Rebbe, even with הרבי as a hint. | Missed the Rebbe. Both English and Yiddish translations carried the error forward. Solaria-3 also missed it on this clip. |
+| **Braun · Yiddish** — the Rebbe’s kapitel, daily recitation, connection to the Rebbe and קי״ט (119) | Kept much of the message but switched some Yiddish into Hebrew and got the number wrong, even with hints. | Identified Yiddish but produced mostly phonetic text with no clear 119. |
+| **Paltiel · mixed speech** — שפילט זיך נישט ארום, “he doesn’t fool around” | Gave a useful English draft. Hints helped with Hei Teves and Yom Tov. It skipped the idiom and changed Monday and Thursday to “every month.” | Rendered the idiom as “he plays his own game.” Selecting all three languages produced the same 47 segments as automatic detection, all labeled English. |
+| **Tanya 36 · English and Loshon Kodesh** — דירה בתחתונים | Kept the English explanation. Hints helped with B’Tachtonim and Nefesh HaBehamis. Much of the Hebrew quotation was missing. | Kept the explanation but lost parts of the quotation, garbled the Alter Rebbe’s name and confused hisgalus (revelation) with galus (exile). |
+
+**Local Yiddish comparison.** On Braun’s 12 seconds, 3Yiddish Whisper Turbo, Omnilingual and Frontier v4 all caught the kapitel and the connection to the Rebbe. None gave an unambiguous 119. Frontier v4’s direct English was clearer on this excerpt than seven separate transcription and translation combinations. When given clean typed Yiddish, Frontier v4 recovered 119 but rendered Dirah b’Tachtonim as “a basement” on a separate sentence. On Paltiel, Whisper Turbo and Omnilingual caught the idiom but garbled nearby English. Whisper Turbo covered only the first 19.78 seconds of that talk.
+
+**Remaining limits.** ElevenLabs Scribe v3 returned processing errors on the Braun and Zeira submissions, so there was no transcript to score. Gladia’s Zeira job took 70 seconds including two translations. That file-processing time tells us little about the delay a live listener would experience.
+
+### Translation and glossary checks
+
+We translated each of 12 constructed sentences into the other two languages, giving 24 cases across all six directions. We ran the lab’s NLLB-200 distilled 600M and M2M-100 418M with the [glossary](./GLOSSARY.md) (version `2026-12-22.1`) off and on.
+
+- **Dirah b’Tachtonim.** Across six translations of three clean sentences, each model preserved the project’s exact term **0/6 with protection off and 6/6 with it on**. Both used “underwear” in English without protection. The lab inserts the protected wording directly, so this measures term preservation only. A separate explanation can clarify the meaning — making a dwelling for Hashem here in this physical world.
+- **Context.** Google Translate on the web gave “underwear” for the isolated Yiddish sentence and “a dwelling place in the lower realms” when given four sentences together. This was one web experiment. The Google Cloud Translation API remains untested.
+- **Failures to catch.** On the Tanya audio, Omnilingual joined a word to דירה and omitted a ו in בתחתונים. Either change blocked the glossary match. On clean text, NLLB changed “every day” to “every Sunday” even with 119 in digits and protection enabled. Reviewers need to check the full sentence, including names, numbers, timing and negation.
 
 ## What we learned from Sofer
 
@@ -138,21 +163,22 @@ Ask reviewers to score the meaning before they see the model name. Report the nu
 
 | Candidate | Role | What to verify |
 | --- | --- | --- |
-| [Gladia Solaria-1](https://eu.docs.gladia.io/languages/supported-languages/) | First live comparison against the Hebrew timing baseline. Test [code switching](https://docs.gladia.io/chapters/language/code-switching) with English, Hebrew and Yiddish enabled together. | Only certain deployments serve this model live. Log the model actually served. Test short quotes as well as whole sentences. Confirm [data settings](https://www.gladia.io/security) and costs first. |
-| [3Yiddish Frontier v4](https://huggingface.co/TripleU613/3Yiddish-Frontier-v4) | Compare Yiddish transcription, direct speech-to-English and Yiddish ↔ English text translation against the two-step pipeline. | The model card lists a noncommercial license and recommends about 12 GiB or more of RAM for CPU use. The earlier test environment had 9.7 GiB and no GPU. |
+| [Gladia Solaria-1](https://eu.docs.gladia.io/languages/supported-languages/) | Compare live output against the Hebrew timing baseline and the recorded-file results above. Test [code switching](https://docs.gladia.io/chapters/language/code-switching) with English, Hebrew and Yiddish enabled together. | Only certain deployments serve this model live. Log the model actually served. Test short quotes as well as whole sentences. Confirm [data settings](https://www.gladia.io/security) and costs first. |
+| [Gemini Transcribe 1](https://aistudio.google.com/prompts/new_chat?model=gemini-transcribe-1) | Compare English drafts on new speakers with and without vocabulary hints. | Score short Yiddish switches and Hebrew quotations separately. Check whether hints introduce words the speaker never said. |
+| [3Yiddish Frontier v4](https://huggingface.co/TripleU613/3Yiddish-Frontier-v4) | Repeat the direct English and two-step comparison on unseen Yiddish speakers. | The model card lists a noncommercial license. The quantized model ran with memory-mapped weights on a shared CPU with 9.7 GiB of RAM. Direct English took about 464 seconds for 12 seconds of speech on that machine. |
 | [Sofer API](https://docs.sofer.ai/api-reference/transcribe/create-transcription.md) | Compare file results with the website and investigate a second pass after the event. | The documented default for individual v1 submissions is 50 files per UTC hour. Five-second clips would require 720 files per hour. Confirm a streaming option with the provider before designing around it. |
-| [Google Cloud Translation NMT](https://docs.cloud.google.com/translate/docs/languages) | Use as another general translation baseline across all three languages. Compare with Sofer, M2M-100, NLLB-200 and a language model given reviewed context. | Language coverage alone says little about Chassidic idioms. Test the same six directions blind. |
+| [Google Cloud Translation NMT](https://docs.cloud.google.com/translate/docs/languages) | Test the API separately from the public website across all three languages. Compare with Sofer, M2M-100, NLLB-200 and a language model given reviewed context. | Language coverage alone says little about Chassidic idioms. Test the same six directions blind. |
 
 The comparison lab keeps its current on-device default. Test new providers through interchangeable adapters. For a hosted run, use only cleared audio with explicit consent, keep credentials server-side and confirm a free allowance or obtain approval before spending. Record the version, settings and whether each run used a file or a live stream.
 
 <details>
 <summary>Additional speech engines to consider after the first comparisons</summary>
 
-| Candidate | Experiment | Why it did not run in this round |
+| Candidate | Experiment | Current status |
 | --- | --- | --- |
 | [OpenAI GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) | Compare a file with real-time transcription. Measure the effect of domain prompts on names and quotations. | The model page lists no free API tier. |
 | [Soniox STT v6](https://docs.soniox.com/stt/models) | Compare `stt-async-v6` and `stt-rt-v6` for English and Hebrew. Check [language coverage](https://docs.soniox.com/stt/concepts/supported-languages) before using Yiddish. | [App credits](https://soniox.com/soniox-app) do not establish access to the exact API model. [New API accounts do not receive free credits](https://soniox.com/blog/2025-10-27-free-credits-update-for-soniox-api). |
-| [ElevenLabs Scribe v3](https://elevenlabs.io/docs/overview/capabilities/speech-to-text/) and [v3 Live](https://elevenlabs.io/realtime-speech-to-text) | Compare Hebrew and English in file and live modes. Check names and switches between languages. | No verified free run of the exact model with the necessary [upload rights](https://elevenlabs.io/terms-of-use) and [data settings](https://elevenlabs.io/docs/help-center/legal/is-my-data-used-to-improve-eleven-labs-ai-models). |
+| [ElevenLabs Scribe v3](https://elevenlabs.io/docs/overview/capabilities/speech-to-text/) and [v3 Live](https://elevenlabs.io/realtime-speech-to-text) | Compare Hebrew and English in file and live modes. Check names and switches between languages. | Two file submissions returned errors. Live remains untested. Before retrying, confirm [upload rights](https://elevenlabs.io/terms-of-use) and [data settings](https://elevenlabs.io/docs/help-center/legal/is-my-data-used-to-improve-eleven-labs-ai-models). |
 
 </details>
 
@@ -160,7 +186,7 @@ The comparison lab keeps its current on-device default. Test new providers throu
 
 **December 22, 2026** · The [first trilingual glossary](./GLOSSARY.md) is searchable in the [lab](https://770translation.com/#glossary). Three Chabad.org glossaries informed the terms and their meanings. The explanations are original drafts for fluent review. The same [portable dictionary](./dist/glossary.json) powers term lookup and optional protection during translation. The December 21 runs above predate this version.
 
-Next, have a fluent speaker review the meanings and existing protections. Test the same passages with the dictionary enabled and disabled, including ordinary uses of ambiguous terms, honorifics and dates. Score preservation of meaning separately from spelling. Measure whether an improvement on a term introduces a new mistake in the surrounding sentence. The examples below also include phrases from recordings that still need contextual review.
+Next, have a fluent speaker review the meanings and existing protections. Check common Yiddish inflections such as רבי׳נס, joined words and spelling variants against the recordings. Test proposed matches on ordinary uses of ambiguous terms, honorifics and dates before expanding protection. Score preservation of meaning separately from spelling. Measure whether an improvement on a term introduces a new mistake in the surrounding sentence. The examples below also include phrases from recordings that still need contextual review.
 
 A useful entry should include spelling and pronunciation variants, suggested wording in each language, examples, common mistakes, and a source a reviewer can check. The wording below is a starting point for review.
 
@@ -218,8 +244,8 @@ Fine-tune speech recognition if recurring errors persist in the audio-to-text st
 
 ## Roadmap
 
-1. **Complete** — Private comparison lab for recordings, initial Hebrew and Yiddish comparisons, and a separate four-clip Sofer evaluation.
-2. **Next** — Assemble the reviewed 30–60 minute set. Compare the shortlisted models, score all six translation directions and replay the audio at speaking speed.
+1. **Complete** — Private comparison lab, early Hebrew and Yiddish comparisons, four-clip trials with Sofer, Gemini and Gladia, [local speech tests and glossary checks in all six translation directions](#december-22-results).
+2. **Next** — Keep the four excerpts for repeat checks. Have fluent reviewers time-align a separate 30–60 minute set with new speakers and a cleared Yiddish passage from 770. Score meaning in all six directions and measure time to stable translations during replay at speaking speed.
 3. Add a reviewer workflow with time-aligned corrections, a way to hold uncertain captions and separate permissions for training.
 4. Test glossary and context changes on new speakers. Fine-tune only if specific errors persist and the new model improves the independent evaluation.
 5. Pilot supervised captions on a permitted feed from 770. Use the results to decide whether unattended captions are appropriate.
