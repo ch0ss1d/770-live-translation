@@ -7,13 +7,13 @@ export const models = {
  tiny:{name:'Whisper Tiny',kind:'asr',id:'onnx-community/whisper-tiny',mb:41,detail:'A small multilingual model for a quick first pass.'},
  base:{name:'Whisper Base',kind:'asr',id:'onnx-community/whisper-base',mb:77,detail:'A larger multilingual model for a second reading.'},
  ivrit:{name:'Yiddish Whisper',kind:'asr',id:'YiddishTools/yi-whisper-large-v3-turbo-ONNX',mb:759,dtype:'q4',only:'yi',detail:'ivrit.ai’s Yiddish specialist. Best for a single-language clip.'},
- mixed:{name:'Base + Yiddish',kind:'asr',mb:836,detail:'Mark a Yiddish passage below the player. Use Yiddish Whisper there and Whisper Base elsewhere.'},
+ mixed:{name:'Base + Yiddish',kind:'asr',mb:836,detail:'Use Yiddish Whisper on detected or marked Yiddish passages and Whisper Base on English and Hebrew.'},
  m2m:{name:'M2M-100',kind:'mt',id:'Xenova/m2m100_418M',mb:632,detail:'Direct translation between all three languages.'},
  nllb:{name:'NLLB-200',kind:'mt',id:'Xenova/nllb-200-distilled-600M',mb:895,detail:'Multilingual research model for noncommercial testing.'},
  import:{name:'Paste result',mb:0,detail:'Compare output from another engine or a human reviewer.'}
 }
 export const codes = {yi:'ydd_Hebr',en:'eng_Latn',he:'heb_Hebr'}
-// A specialist must only receive segments the reviewer marked as Yiddish.
+// A specialist must only receive segments routed as Yiddish.
 export function engineGroups(key,segments){
  const groups=new Map()
  for(const [i,s] of segments.entries()){
@@ -23,7 +23,6 @@ export function engineGroups(key,segments){
   if(!groups.has(engine))groups.set(engine,[])
   groups.get(engine).push(i)
  }
- if(key==='mixed'&&groups.size!==2)throw Error('Base + Yiddish needs both Yiddish and another language. Add a language switch below the player or select a single model.')
  return groups
 }
 export function textSegments(input) {

@@ -36,7 +36,7 @@ test('unauthenticated pages redirect to the owner gate, and other assets are blo
   const res=await app.fetch(get('/',cookie))
   assert.equal(res.status,302)
   assert.equal(res.headers.get('location'),entry+'/')
-  for(const path of ['/app.js','/glossary.json','/glossary.mjs','/fidelity.mjs','/timing.mjs','/example.mp3','/session','/absent'])assert.equal((await app.fetch(get(path,cookie))).status,403)
+  for(const path of ['/app.js','/language.mjs','/detect.js','/caption-preview.mjs','/glossary.json','/glossary.mjs','/fidelity.mjs','/timing.mjs','/example.mp3','/session','/absent'])assert.equal((await app.fetch(get(path,cookie))).status,403)
  }
  assert.equal((await app.fetch(new Request('https://test.workers.dev/'))).status,403)
  assert.equal((await gateway.fetch(new Request(entry),{})).status,503)

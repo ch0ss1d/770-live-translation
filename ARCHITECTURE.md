@@ -41,12 +41,18 @@ These operations run in the browser. The app runs the engines sequentially in se
 | Stage | Current choices | How to extend |
 | --- | --- | --- |
 | Input | Local browser-decodable audio or video, up to 100 MB | Add another input that produces ordered, timed audio samples |
-| Speech recognition | Whisper Tiny, Whisper Base, Yiddish Whisper, Base + Yiddish on marked passages, pasted output | Add the model to the registry and implement the same segment-to-text interface |
+| Speech recognition | Whisper Tiny, Whisper Base, Yiddish Whisper, Base + Yiddish on detected or marked passages, pasted output | Add the model to the registry and implement the same segment-to-text interface |
 | Terminology | [Shared glossary](./GLOSSARY.md) with English, Hebrew and Yiddish explanations. The comparison can protect selected forms or show them for review. | Have fluent reviewers confirm meanings and variants on new speakers. |
 | Translation | M2M-100, NLLB-200, pasted output | Map language codes inside the adapter and emit one result per segment |
-| Evaluation | Bounded replay, wording checks, corrections, hold and confirmation, WebVTT and review exports | Compare against human references and track errors by language and term |
+| Evaluation | Bounded replay, wording checks, corrections, hold and confirmation, caption preview, WebVTT and review exports | Compare against human references and track errors by language and term |
 
 **Example.** If a speaker says “Dirah b’Tachtonim,” a correct transcript should preserve דירה בתחתונים. In Chassidus the expression refers to making a home for Hashem in this lower, physical world. The glossary keeps the phrase intact. The longest matching phrase wins. A context-sensitive form such as עבודה stays in its sentence. A longer expression such as עבודה שבלב can be protected independently. Only short caption forms enter the translation. The explanations and source links stay in the review interface. It cannot recover an expression the speech model missed. Protecting terms splits the surrounding text into fragments and can affect grammar. Compare both glossary settings and have a knowledgeable speaker review the results.
+
+### Optional language detection
+
+The browser loads [krut42’s ONNX conversion of SpeechBrain VoxLingua107](https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107) only when requested. The worker checks the pinned weights against a SHA-256 digest, runs ONNX Runtime Web 1.22.0 on 16 kHz mono samples and returns timing metadata. All 107 classes keep their original probability mass. English, Hebrew and Yiddish scores are never scaled up to force a winner.
+
+The detector examines two seconds of sound every half second. A run of seven consecutive windows with a new language score of at least 0.8 triggers a switch. Silence and weak evidence interrupt the run. The estimated start and the time the decision became possible are separate fields. Two or more shorter indications, including a split between Hebrew and Yiddish during English, can prompt review. Manual overrides take precedence for their duration. See [the measured limitations](./ROADMAP.md#automatic-language-switches-and-screen-rehearsal).
 
 ### Passage timing and correction
 
@@ -89,6 +95,8 @@ The app has no server-side recording store or remote inference API. The browser 
 | [dist/core.mjs](./dist/core.mjs) | Model registry, language codes, segmentation, translation and word alignment |
 | [dist/glossary.json](./dist/glossary.json) · [matcher](./dist/glossary.mjs) | Versioned data shared by the UI and translation workers. The owner gate covers both assets. |
 | [tests/glossary.test.mjs](./tests/glossary.test.mjs) | Checks references, form collisions, RTL text, date punctuation and contextual exceptions |
+| [dist/detect.js](./dist/detect.js) · [dist/language.mjs](./dist/language.mjs) | Local model loading, rolling decisions, review intervals and language overrides |
+| [dist/caption-preview.mjs](./dist/caption-preview.mjs) | Timed playback of confirmed text with language direction and blank gaps |
 | [dist/timing.mjs](./dist/timing.mjs) | Manual cue validation and interval boundaries |
 | [dist/fidelity.mjs](./dist/fidelity.mjs) | Chapter notation, review prompts and confirmed subtitle selection |
 | [tests/fidelity.test.mjs](./tests/fidelity.test.mjs) · [tests/timing.test.mjs](./tests/timing.test.mjs) | Phrase and timing regression tests, including counterexamples |
@@ -99,23 +107,29 @@ The app has no server-side recording store or remote inference API. The browser 
 | [cloudflare.config.ts](./cloudflare.config.ts) | Production Worker and custom domain configuration |
 | [tests/core.test.mjs](./tests/core.test.mjs) | Glossary, segment alignment and access-control checks |
 
-## 3. Proposed live mode · not deployed
+## 3. Proposed live captions for 770
+
+The private app currently analyzes files and previews accepted lines against the recording clock. It does not capture a live feed or broadcast to listeners. In live mode the room and the online player should share a single set of caption events, with different presentation times.
 
 ```mermaid
 flowchart TD
-  I["Authorized 770 audio feed"] --> C["Timestamped chunks and language changes"]
-  C --> S["Streaming speech recognition"]
-  S --> R["Shared transcript and reviewed terminology"]
-  R --> A["Translation to the first other language"]
-  R --> B["Translation to the second other language"]
-  A --> D["Synchronized captions"]
-  B --> D
-  R -->|Original text| D
-  D -.-> V["Optional spoken interpretation"]
+  I["Authorized soundboard feed"] --> C["Clock and short audio buffer"]
+  C --> S["Continuous multilingual recognition"]
+  C --> L["Language detection"]
+  L --> R["Specialist recheck"]
+  C --> R
+  S --> T["Timed transcript with revisions"]
+  R --> T
+  T --> M["Translate once per target language"]
+  M --> O["Operator checks and holds"]
+  O --> D["Approved caption events"]
+  D --> H["Hall display"]
+  D --> V["Online player synchronized to video"]
 ```
 
-The prototype takes one chosen source language and one target per run. A live system needs a permitted feed, reliable handling of language changes, stable timestamps for partial and corrected captions, and measured end-to-end delay. If someone speaks Yiddish, the intended live output is the Yiddish transcript with Hebrew and English captions. The interface should also allow manual correction of the detected language.
-
-**Recommended next experiment.** Assemble short, permission-cleared excerpts with human transcripts and translations. Include different speakers, a switch between languages, a noisy passage, and a Torah quotation. Compare speech errors, preservation of key terms, meaning and delay separately. Those results should guide the live engine choice. No real-world accuracy claim follows from a synthetic sample.
+- **Keep listening during a switch.** Start a multilingual draft immediately. Run language identification alongside it. A specialist can recheck buffered speech while recognition continues. Avoid blocking the first draft on the detector or repeatedly loading model weights. Keep alternate readings and glossary explanations with the operator.
+- **Keep one clock.** Assign a stable cue ID, source start and end, language, revision and status to each passage. A correction replaces the earlier version. Preserve text already in the listener’s language. Translate once for each other language and distribute the result to all viewers. Hold unclear quotations, names, numbers and negations for review.
+- **Match the listener’s audio.** Display approved text in the room as soon as possible. Schedule the same cue online against the player’s media time so the caption follows buffering, pause and seek. Viewers need only a caption display. They should never load speech models or receive private drafts.
+- **Measure the whole path.** Replay approved material at normal speed without future audio. Log the end of each phrase, first readable caption, stable translation and actual render time. Report median and 95th-percentile lag per target and display, visible corrections, gaps and errors that change the meaning. A fast scan of a file alone cannot establish live performance.
 
 Before adding any remote engine, decide what audio may leave the device, how long it may be retained, who can view it and what it may cost. Keep provider credentials server-side. A future API router could sit behind a translation adapter. Keep the engines fixed during evaluation so results remain attributable.
