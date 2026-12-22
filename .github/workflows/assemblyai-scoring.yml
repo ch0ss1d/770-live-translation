@@ -1,0 +1,56 @@
+name: Check selected wording and caption timings at normal speed
+on:
+  push:
+    branches: [eval/assemblyai-770-20261222]
+    paths: [.github/workflows/assemblyai-scoring.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '3be7c345df6a3e62c27dce7f7869daed077b5202' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the audio in a separate, credential-free container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/clips"
+          docker run --rm --volume "$RUNNER_TEMP/clips:/clips" \
+            --volume "$PWD/scripts/streaming/inputs.py:/inputs.py:ro" \
+            debian:trixie-slim sh -ec '
+              apt-get -qq update
+              DEBIAN_FRONTEND=noninteractive apt-get -qq -y --no-install-recommends install ca-certificates ffmpeg python3 > /dev/null
+              ffmpeg -version | head -1
+              python3 -I /inputs.py /clips
+              chown -R "$1" /clips
+            ' sh "$(id -u):$(id -g)"
+      - name: Install pinned streaming library and run offline checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          echo 'websockets==16.0 --hash=sha256:9b5aca38b67492ef518a8ab76851862488a478602229112c4b0d58d63a7a4d5c --hash=sha256:1637db62fad1dc833276dded54215f2c7fa46912301a24bd94d45d46a011ceec' > "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          cd scripts/streaming
+          "$RUNNER_TEMP/venv/bin/python" -m unittest -v
+          "$RUNNER_TEMP/venv/bin/python" markers.py --check
+      - name: Compare verified inputs at 1x in the EU data zone
+        timeout-minutes: 11
+        env:
+          ASSEMBLYAI_API_KEY: ${{ secrets.ASSEMBLYAI_API_KEY }}
+        run: |
+          ulimit -c 0
+          "$RUNNER_TEMP/venv/bin/python" -u scripts/streaming/compare.py "$RUNNER_TEMP/clips" "$RUNNER_TEMP/results.jsonl"
+      - name: Return only predefined phrase and timing metrics
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/results.jsonl" && rm -rf "$RUNNER_TEMP/clips"' EXIT
+          if [ -s "$RUNNER_TEMP/results.jsonl" ]; then
+            python3.12 -I scripts/streaming/markers.py "$RUNNER_TEMP/results.jsonl"
+          fi
