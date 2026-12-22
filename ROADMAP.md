@@ -158,6 +158,10 @@ The comparison lab keeps its current on-device default. Test new providers throu
 
 ## Build a Chabad knowledge base
 
+**December 22, 2026** · The [first trilingual glossary](./GLOSSARY.md) is searchable in the [lab](https://770translation.com/#glossary). Three Chabad.org glossaries informed the terms and their meanings. The explanations are original drafts for fluent review. The same [portable dictionary](./dist/glossary.json) powers term lookup and optional protection during translation. The December 21 runs above predate this version.
+
+Next, have a fluent speaker review the meanings and existing protections. Test the same passages with the dictionary enabled and disabled, including ordinary uses of ambiguous terms, honorifics and dates. Score preservation of meaning separately from spelling. Measure whether an improvement on a term introduces a new mistake in the surrounding sentence. The examples below also include phrases from recordings that still need contextual review.
+
 A useful entry should include spelling and pronunciation variants, suggested wording in each language, examples, common mistakes, and a source a reviewer can check. The wording below is a starting point for review.
 
 | Expression | Meaning in this context |

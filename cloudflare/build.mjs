@@ -2,7 +2,7 @@
 // There is no separate public bucket, static route, proxy target or upload endpoint.
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 const base=new URL('../',import.meta.url)
-const assetTypes={'index.html':'text/html; charset=utf-8','app.js':'text/javascript','core.mjs':'text/javascript','engine.js':'text/javascript','style.css':'text/css','example.mp3':'audio/mpeg','mark.svg':'image/svg+xml'}
+const assetTypes={'index.html':'text/html; charset=utf-8','app.js':'text/javascript','core.mjs':'text/javascript','glossary.mjs':'text/javascript','glossary.json':'application/json; charset=utf-8','engine.js':'text/javascript','style.css':'text/css','example.mp3':'audio/mpeg','mark.svg':'image/svg+xml'}
 const files={}
 for (const [name,type] of Object.entries(assetTypes)) {
  const rel=name==='index.html'?'/':'/'+name

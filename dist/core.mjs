@@ -1,3 +1,5 @@
+import {parts} from './glossary.mjs'
+export {parts,glossary} from './glossary.mjs'
 // Every adapter returns one string per shared segment. Keep model IDs separate from review data.
 export const languages = {yi:'Yiddish',he:'Hebrew',en:'English'}
 export const models = {
@@ -9,44 +11,21 @@ export const models = {
  import:{name:'Paste result',mb:0,detail:'Compare output from another engine or a human reviewer.'}
 }
 export const codes = {yi:'ydd_Hebr',en:'eng_Latn',he:'heb_Hebr'}
-export const glossary=[
- {en:'Dirah b’Tachtonim',he:'דירה בתחתונים',yi:'דירה בתחתונים',extra:['דירה בתחתונים','דירה בתחתונין'],meaning:'A home for Hashem here in this physical world. See Tanya, chapter 36.'},
- {en:'A home for Hashem',he:'דירה להשם',yi:'אַ דירה פֿאַרן אייבערשטן',extra:['a home for God','דירה לה׳'],meaning:'A dwelling for Hashem.'},
- {en:'For Hashem',he:'להשם',yi:'פֿאַרן אייבערשטן',extra:['לה׳'],meaning:'For the sake of Hashem.'},
- {en:'Hashem',he:'השם',yi:'דער אייבערשטער',extra:['HaShem','ה׳','דער אויבערשטער'],meaning:'A respectful way to refer to G‑d.'},
- {en:'Bittul',he:'ביטול',yi:'ביטול',extra:['bitul'],meaning:'In avodas Hashem, setting one’s own ego aside before Hashem.'},
- {en:'Hiskashrus',he:'התקשרות',yi:'התקשרות',extra:['hitkashrut','hiskashrus'],meaning:'In this context, the bond of a Chassid with the Rebbe.'},
- {en:'The Alter Rebbe',he:'אדמו״ר הזקן',yi:'דער אלטער רבי',extra:['Alter Rebbe','אדמו"ר הזקן','אדמו׳׳ר הזקן','אלטער רבי'],meaning:'Rabbi Shneur Zalman of Liadi, author of Tanya.'},
- {en:'Farbrengen',he:'התוועדות',yi:'פארברענגען',extra:['פאַרברענגען','farbrengen'],meaning:'A Chassidic gathering for learning, reflection and mutual encouragement.'},
- {en:'Maamar',he:'מאמר',yi:'מאמר',extra:['ma’amar',"ma'amar"],meaning:'In this setting, a formal Chassidic discourse.'},
- {en:'Chassidus',he:'חסידות',yi:'חסידות',extra:['Chassidut','Chasidus','Chassiduss'],meaning:'Chassidic teachings and the way of life they inspire.'},
- {en:'Niggun',he:'ניגון',yi:'ניגון',extra:['Nigun'],meaning:'A melody, often sung without words.'},
- {en:'Tzedakah',he:'צדקה',yi:'צדקה',extra:['Tzedaka'],meaning:'The mitzvah of giving to those in need.'},
- {en:'Avodas Hashem',he:'עבודת השם',yi:'עבודת השם',extra:['עבודת ה׳',"עבודת ה'",'avodat Hashem'],meaning:'Serving Hashem.'}
-]
-const quote=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-const matches=[]
-for(const entry of glossary)for(const form of new Set([entry.en,entry.he,entry.yi,...entry.extra]))matches.push([quote(form),entry])
-matches.unshift(["dir[ao]h?[- ]+b[’'ei -]?tach(?:t|ṭ)(?:o|oi|oy)nim",glossary[0]])
-matches.sort((a,b)=>b[0].length-a[0].length)
-const rules=matches.map(([pat,v])=>[new RegExp('^(?:'+pat+')$','iu'),v])
-const matcher = new RegExp('(?<![\\p{L}\\p{M}])(?:'+matches.map(([pat])=>pat).join('|')+')(?![\\p{L}\\p{M}])','giu')
-export function parts(line) {
- const result=[]; let offset=0
- for(const m of line.matchAll(matcher)){
-  if(m.index>offset)result.push({text:line.slice(offset,m.index)})
-  result.push({text:m[0],term:rules.find(([r])=>r.test(m[0]))[1]})
-  offset=m.index+m[0].length
- }
- if(offset<line.length)result.push({text:line.slice(offset)})
- return result
-}
 export function textSegments(input) {
  const out=[]
  for(let line of input.split(/\r?\n/).map(l=>l.trim()).filter(Boolean)){
   while(line.length>300){
    let i=line.lastIndexOf(' ',300)
    if(i<130)i=300
+   // Keep a complete expression together when a segment hits the length limit.
+   let offset=0
+   for(const chunk of parts(line.slice(0,400))){
+    if(offset+chunk.text.length>i){
+     if(chunk.term&&offset>0)i=offset
+     break
+    }
+    offset+=chunk.text.length
+   }
    out.push({text:line.slice(0,i).trim()});line=line.slice(i).trim()
   }
   if(line)out.push({text:line})
@@ -55,12 +34,21 @@ export function textSegments(input) {
 }
 export async function translateLine(line,target,protect,translate){
  if(!protect)return translate(line)
- let result=''
- for(const {text,term} of parts(line)){
-  if(term)result+=term[target]
-  else if(!/[\p{L}\p{N}]/u.test(text))result+=text
-  else result+=text.match(/^\s*/)[0]+(await translate(text.trim())).trim()+text.match(/\s*$/)[0]
+ let result='',pending=''
+ async function flush(){
+  if(!/[\p{L}\p{N}]/u.test(pending))result+=pending
+  else result+=pending.match(/^\s*/)[0]+(await translate(pending.trim())).trim()+pending.match(/\s*$/)[0]
+  pending=''
  }
+ for(const part of parts(line)){
+  // Keep context-sensitive matches inside the surrounding sentence for the model.
+  if(!part.protect)pending+=part.text
+  else{
+   await flush()
+   result+=part.term[target]
+  }
+ }
+ await flush()
  return result
 }
 export const stamp=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')

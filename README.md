@@ -2,7 +2,7 @@
 
 [Open the private lab](https://770translation.com). Sign in with the owner’s ChatGPT account. This pilot compares recorded passages. Live streaming and synthesized interpretation are outside this version.
 
-[View the architecture and planned live pipeline](./ARCHITECTURE.md) · [Should we train our own AI model?](./ROADMAP.md)
+[Browse the trilingual glossary](./GLOSSARY.md) · [View the architecture and planned live pipeline](./ARCHITECTURE.md) · [Should we train our own AI model?](./ROADMAP.md)
 
 ## Try a comparison
 
@@ -16,6 +16,18 @@ The browser fetches Transformers.js from jsDelivr and model files from Hugging F
 
 This is a private evaluation. [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) is for noncommercial research. Review each model’s license before any public or commercial rollout.
 
+## Look up an expression
+
+Open [Glossary](https://770translation.com/#glossary) in the lab or select a match below the shared transcript. Try `Diro b’Tachtoinim`, `דירה בתחתונים` or `פֿאַרברענגען`. Choose a source to narrow the results. Expand **Spellings and sources** to check the original term. **Download JSON** saves the whole dictionary without any recording, transcript or review notes.
+
+Glossary protection applies during translation. It keeps the short caption separate from the longer explanation. A **Check context** match stays in the original sentence for the translation engine. Try `עבודה` next to `עבודה שבלב`. The first may refer to a job, while the full expression refers to prayer. Compare with protection off and review both readings in context. The glossary does not rewrite speech recognition results.
+
+### Maintaining the glossary
+
+Edit [dist/glossary.json](./dist/glossary.json) and increment its version. Each entry has short captions (`en`, `he`, `yi`), an Ashkenazi spelling, aliases, original explanations in `sense`, source headwords and, for the Jewish Knowledge Base, the index letter. Look up a term in the linked source to check its sense. Use a separate note for editorial advice. Do not fold an interpretation or a biographical detail into a spoken line.
+
+Begin with `protect` set to false. Enable it only when substituting the caption preserves the meaning. Add ambiguous variants to `reviewForms` and words that should only appear in search to `lookupOnly`. Keep each normalized form unique. Run `node scripts/render-glossary.mjs` to refresh the [readable glossary](./GLOSSARY.md), then `npm test`. Include both the data and its rendered page in the same commit.
+
 ## Development
 
 Use the Node version in .node-version, then run the following commands.
@@ -28,7 +40,7 @@ npm run deploy -- --dry-run
 
 The build runs the tests, packages an explicit list of files from dist inside the Worker, and builds Cloudflare’s deployable output. To exercise the UI alone, serve dist on loopback with a local static server. That development view skips authentication. Never publish dist to a public static host.
 
-The engine registry and terminology rules live in dist/core.mjs. dist/engine.js runs the current adapters in isolated browser workers. Each adapter takes the same ordered segments and emits one line per segment with progress and error events. dist/app.js owns the comparison and export UI. Keep vendor-specific request and language-code mapping in the adapters. Any future remote engine needs explicit user consent and server-side secrets.
+The engine registry lives in dist/core.mjs. The search and matching rules are in dist/glossary.mjs. dist/engine.js runs the current adapters in isolated browser workers. Each adapter takes the same ordered segments and emits one line per segment with progress and error events. dist/app.js owns the comparison and export UI. Keep vendor-specific request and language-code mapping in the adapters. Any future remote engine needs explicit user consent and server-side secrets.
 
 ## Deployment
 

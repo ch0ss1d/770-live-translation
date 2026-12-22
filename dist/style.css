@@ -130,9 +130,6 @@ dialog::backdrop{background:#12173959;backdrop-filter:blur(3px)}
 .modalhead{padding:20px 0 13px;background:white;position:sticky;top:0;border-bottom:1px solid var(--border);margin-bottom:16px}
 #inside p{margin:9px 0;color:#555c74}
 #inside h3{margin-top:17px;font-size:1.03rem}
-#inside .entry{padding:12px 0;border-bottom:1px solid var(--border)}
-#inside .entry p{margin:3px 0;font-size:.95rem}
-#inside .entry bdi{font-size:1.05rem}
 #inside .actions{margin-top:16px;flex-wrap:wrap;justify-content:flex-end}
 #inside input[type=text]{width:100%;font-size:1rem}
 #inside a{color:var(--accent)}
@@ -165,3 +162,37 @@ dialog::backdrop{background:#12173959;backdrop-filter:blur(3px)}
  footer{margin-top:31px;flex-wrap:wrap;gap:6px}dialog{padding-inline:18px}
 }
 @media(max-width:360px){.brand{font-size:1rem}nav button#terms svg{display:none}.modes button{font-size:.82rem}.slot{padding:10px}.actions button{font-size:.82rem;padding-inline:9px}.languages{gap:9px}#voting{flex-wrap:wrap}}
+
+/* Glossary. Keep search and close available while reading long results. */
+dialog:has(.lexicon){width:min(710px,96vw);padding-bottom:12px;max-height:92dvh}
+.lexicon{display:flex;flex-direction:column;height:min(690px,calc(92dvh - 99px))}
+.dictionary-controls{display:grid;grid-template-columns:1fr auto;gap:10px}
+.dictionary-controls>*{min-width:0;max-width:100%}
+.dictionary-meta{font-size:.83rem;color:var(--muted);padding:10px 0 12px;border-bottom:1px solid var(--border);gap:6px;flex-wrap:wrap}
+.dictionary-list{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.entry{padding:15px 10px 15px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.term-title{gap:6px;flex-wrap:wrap}
+.term-title strong{font-size:1.1rem;letter-spacing:-.02em}
+.term-status{font-size:.76rem;font-weight:600;color:#845419;background:#fff5e2;padding:3px 8px;border-radius:6px}
+.term-status.fixed{color:var(--green);background:#e3f7f1}
+#inside .entry p{margin:4px 0 10px;font-size:.96rem}
+.translation-line{display:grid;grid-template-columns:4rem minmax(20%,auto) 1fr;gap:10px;align-items:baseline;padding:3px 0}
+.translation-line span{font-size:.8rem;color:var(--muted)}
+.translation-line bdi{text-align:right;font-size:1.06rem}
+.translation-line bdi:first-of-type{font-weight:600}
+#inside .entry .usage{font-size:.87rem;border-inline-start:3px solid #c9c3fe;padding-left:9px;margin-top:10px}
+.entry details{margin-top:8px;color:var(--muted);font-size:.85rem}
+.entry summary{color:var(--accent);cursor:pointer;width:fit-content}
+.spellings{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.spellings bdi{background:var(--soft);padding:3px 7px;border-radius:6px}
+.reference{display:block;width:fit-content;padding:3px 0}
+button.chip{min-height:34px;font-weight:500}
+button.chip.check-context{background:#f4f4f8;color:#464c69}
+.chip span{font-size:.74rem;color:#765229}
+@media(max-width:560px){
+ .dictionary-controls{grid-template-columns:minmax(0,1fr);gap:7px}
+ .translation-line{grid-template-columns:4rem 1fr;gap:0 6px}
+ .translation-line bdi:last-child{grid-column:1/-1}
+ .entry{padding-right:3px}
+ .dictionary-meta{font-size:.78rem}
+}

@@ -1,3 +1,4 @@
+import {searchGlossary,forms,sources,sourceUrl,glossaryVersion} from './glossary.mjs'
 import {models,languages,glossary,parts,windows,textSegments,time,stamp,differences} from './core.mjs'
 const $=id=>document.getElementById(id)
 const icons={
@@ -50,29 +51,77 @@ function warn(message=''){$('alert').textContent=message;$('alert').hidden=!mess
 function modal(title){$('dialogTitle').textContent=title;$('inside').replaceChildren();if(!$('dialog').open)$('dialog').showModal();$('dialog').scrollTop=0;return $('inside')}
 $('close').onclick=()=>$('dialog').close()
 $('dialog').onclick=e=>{if(e.target===$('dialog')&&e.clientX<$('dialog').getBoundingClientRect().left)$('dialog').close()}
-$('terms').onclick=()=>{
+function openGlossary(focusTerm){
  const area=modal('Chassidus glossary')
- area.append(make('p','','With protection on, exact matches in the shared transcript use these preferred renderings. Review the meaning and grammar in context.'))
- const field=make('input');field.type='text';field.placeholder='Find a term in any language';field.setAttribute('aria-label','Search glossary')
- const list=make('div')
- area.append(field,list)
- field.oninput=()=>{
+ const panel=make('div','lexicon')
+ const controls=make('div','dictionary-controls')
+ const field=make('input')
+ field.type='text';field.dir='auto';field.placeholder='Search in English, Hebrew or Yiddish'
+ field.autocomplete='off';field.setAttribute('aria-label','Search glossary')
+ const filter=make('select');filter.setAttribute('aria-label','Filter by source')
+ filter.append(option('','All sources'))
+ for(const [key,source] of Object.entries(sources))filter.append(option(key,source.name))
+ controls.append(field,filter)
+ const meta=make('div','dictionary-meta flex')
+ const count=make('span');count.setAttribute('role','status')
+ const link=make('a','','Download JSON');link.href='./glossary.json';link.download='770-glossary.json'
+ meta.append(count,link)
+ const list=make('div','dictionary-list')
+ list.tabIndex=0;list.setAttribute('aria-label','Glossary entries');list.setAttribute('role','region')
+ panel.append(controls,meta,list);area.append(panel)
+ function render(){
+  const matches=searchGlossary(field.value,filter.value)
+  count.textContent=matches.length+' of '+glossary.length+' terms · Draft for review'
   list.replaceChildren()
-  for(const entry of glossary){
-   if(!JSON.stringify(entry).toLowerCase().includes(field.value.toLowerCase().trim()))continue
-   const row=make('div','entry')
-   row.append(make('strong','',entry.en),make('p','',entry.meaning))
-   const forms=make('div')
-   for(const lang of ['he','yi']){forms.append(make('small','',languages[lang]+' '),make('bdi','',entry[lang]),'   ')}
-   row.append(forms);list.append(row)
+  list.scrollTop=0
+  for(const entry of matches){
+   const row=make('article','entry')
+   const title=make('div','flex term-title')
+   const badge=entry.protect?(entry.reviewForms?'Some forms protected':'Protected'):'Check context'
+   title.append(make('strong','',entry.en),make('span','term-status'+(entry.protect?' fixed':''),badge))
+   row.append(title,make('p','',entry.sense.en))
+   for(const lang of ['he','yi']){
+    const line=make('div','translation-line')
+    const head=make('bdi','',entry[lang]),gloss=make('bdi','',entry.sense[lang])
+    head.lang=gloss.lang=lang;head.dir=gloss.dir='rtl'
+    line.append(make('span','',languages[lang]),head,gloss)
+    row.append(line)
+   }
+   if(entry.note)row.append(make('p','usage',entry.note))
+   const more=make('details')
+   more.append(make('summary','','Spellings and sources'))
+   const spellings=make('div','spellings')
+   const variants=forms(entry)
+   for(const name of variants.slice(0,10))spellings.append(make('bdi','',name))
+   if(variants.length>10){
+    const expand=btn('Show all '+variants.length,'link',()=>{
+     expand.remove()
+     for(const name of variants.slice(10))spellings.append(make('bdi','',name))
+    })
+    spellings.append(expand)
+   }
+   more.append(spellings)
+   if(entry.reviewForms)more.append(make('p','','Check in context · '+entry.reviewForms.join(' · ')))
+   if(entry.lookupOnly)more.append(make('p','','Search only · '+entry.lookupOnly.join(' · ')))
+   for(const [key,term] of Object.entries(entry.sources)){
+    const ref=make('a','reference',sources[key].name+' · '+term)
+    ref.href=sourceUrl(entry,key);ref.target='_blank';ref.rel='noopener noreferrer'
+    more.append(ref)
+   }
+   more.open=entry===focusTerm
+   row.append(more);list.append(row)
   }
-  if(!list.children.length)list.append(make('p','','No matching terms.'))
+  if(!matches.length)list.append(make('p','','No matches. Try another spelling or choose All sources.'))
  }
- field.oninput()
+ field.value=focusTerm?.en||''
+ field.oninput=filter.onchange=render
+ render()
+ if(!focusTerm)field.focus()
 }
+$('terms').onclick=()=>openGlossary()
 $('help').onclick=()=>{
  const area=modal('How it works')
- area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. For a language switch, move the playhead, choose Use playhead and compare that passage separately.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to listen again. Highlights show wording differences, not errors.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection replaces exact terms with reviewed wording and translates surrounding pieces separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
+ area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. For a language switch, move the playhead, choose Use playhead and compare that passage separately.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to listen again. Highlights show wording differences, not errors.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection uses fixed captions for selected terms. Matches marked Check context stay in the sentence for the model to translate. Select a match to read its meanings and references. The lab translates pieces around protected terms separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
  for(const m of Object.values(models).filter(m=>m.id)){const a=make('a','',m.name);a.href='https://huggingface.co/'+m.id;a.target='_blank';a.rel='noopener noreferrer';area.append(a,'  ')}
 }
 function requestRemove(then){
@@ -232,10 +281,20 @@ function setSource(run,i){
  switchMode('mt');$('work').scrollIntoView({block:'start',behavior:'smooth'})
 }
 function refreshSource(){
- const entries=[...new Set(parts($('sourceText').value).map(p=>p.term).filter(Boolean))]
- $('matches').textContent=entries.length?entries.length+' glossary '+(entries.length===1?'match':'matches'):''
+ const hits=new Map()
+ for(const {term,protect} of parts($('sourceText').value)){
+  if(term)hits.set(term,(hits.get(term)??true)&&protect)
+ }
+ $('matches').textContent=hits.size?hits.size+' glossary '+(hits.size===1?'match':'matches'):''
  $('hints').replaceChildren()
- for(const entry of entries){const chip=make('div','chip',entry[$('target').value]);chip.title=entry.meaning;$('hints').append(chip)}
+ for(const [entry,protect] of hits){
+  const active=protect&&$('protect').checked
+  const chip=btn('','chip'+(active?'':' check-context'),()=>openGlossary(entry))
+  chip.append(make('bdi','',entry[$('target').value]))
+  if(!active)chip.append(make('span','',protect?'Hint':'Check context'))
+  chip.title=entry.sense.en
+  $('hints').append(chip)
+ }
  $('use').replaceChildren()
  const latest=runs.find(r=>r.mode==='asr'&&r.lang===language()&&r.segments[0].start===interval()?.start&&r.segments.at(-1).end===interval()?.end)
  if(latest)latest.outputs.forEach((out,i)=>{if(out.lines.some(Boolean))$('use').append(btn('Use '+letters[i],'smallbtn',()=>setSource(latest,i)))})
@@ -455,7 +514,7 @@ $('export').onclick=()=>{
  area.append(make('p','',runs.length+' comparison'+(runs.length===1?'':'s')+' from this session. Includes text, model names, timing and review notes. The audio stays out of the export.'))
  const actions=make('div','actions')
  const data=runs.map(({id,...run})=>({...run,engines:run.keys.map(k=>models[k].id||'manual')}))
- actions.append(btn('JSON','outline',()=>save(JSON.stringify({recording:track?.name||null,runs:data},null,2),'application/json','json')))
+ actions.append(btn('JSON','outline',()=>save(JSON.stringify({recording:track?.name||null,glossaryVersion,runs:data},null,2),'application/json','json')))
  actions.append(btn('CSV','outline',()=>{
   const table=[['Mode','Language','Target','Glossary','Start seconds','End seconds','Source text','Engine A','Status A','Output A','Engine B','Status B','Output B','Preference','Notes']]
   for(const r of data)r.segments.forEach((s,i)=>table.push([r.mode,r.lang,r.target,r.protect,s.start,s.end,s.text,...r.keys.flatMap((k,j)=>[models[k].name,r.outputs[j].state,r.outputs[j].lines[i]]),r.vote,r.notes]))
@@ -471,3 +530,5 @@ $('export').onclick=()=>{
  area.append(actions)
 }
 targets();switchMode('asr')
+
+if(location.hash==='#glossary')openGlossary()

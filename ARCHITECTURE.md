@@ -9,7 +9,7 @@ One person can review the same passage side by side in English, Hebrew, or Yiddi
 
 ```mermaid
 flowchart TD
-  G["Private GitHub repo · main"] -->|Push| B["Cloudflare Workers Builds"]
+  G["GitHub repo · main"] -->|Push| B["Cloudflare Workers Builds"]
   B -->|Test and build, then deploy| W["770translation.com · Cloudflare Worker"]
   U["Owner's browser"] -->|Open site| W
   W -->|If signed out| A["Owner-only ChatGPT sign-in site"]
@@ -42,15 +42,15 @@ These operations run in the browser. The app runs the engines sequentially in se
 | --- | --- | --- |
 | Input | Local browser-decodable audio or video, up to 100 MB | Add another input that produces ordered, timed audio samples |
 | Speech recognition | Whisper Tiny, Whisper Base, optional Yiddish Whisper, pasted output | Add the model to the registry and implement the same segment-to-text interface |
-| Terminology | Optional term matching across three languages | Add reviewed variants and expected wording with regression tests |
+| Terminology | [Shared glossary](./GLOSSARY.md) with English, Hebrew and Yiddish explanations. The comparison can protect selected forms or show them for review. | Have fluent reviewers confirm meanings and variants on new speakers. |
 | Translation | M2M-100, NLLB-200, pasted output | Map language codes inside the adapter and emit one result per segment |
 | Evaluation | Synchronized playback, text differences, A/B vote, notes and exports | Compare against human references and track errors by language and term |
 
-**Example.** If a speaker says “Dirah b’Tachtonim,” a correct transcript should preserve דירה בתחתונים. In Chassidus the expression refers to making a home for Hashem in this lower, physical world. The glossary helps keep the phrase intact. It cannot recover an expression the speech model missed. Protecting terms splits the surrounding text into fragments and can affect grammar. Compare both glossary settings and have a knowledgeable speaker review the results.
+**Example.** If a speaker says “Dirah b’Tachtonim,” a correct transcript should preserve דירה בתחתונים. In Chassidus the expression refers to making a home for Hashem in this lower, physical world. The glossary keeps the phrase intact. The longest matching phrase wins. A context-sensitive form such as עבודה stays in its sentence. A longer expression such as עבודה שבלב can be protected independently. Only short caption forms enter the translation. The explanations and source links stay in the review interface. It cannot recover an expression the speech model missed. Protecting terms splits the surrounding text into fragments and can affect grammar. Compare both glossary settings and have a knowledgeable speaker review the results.
 
 ### What we have verified
 
-The six automated tests cover term matching, segment boundaries, right-to-left text comparison, anonymous access and session validation. The two smaller Whisper engines ran on a synthetic English recording in a desktop browser. Both translation engines also ran on English-to-Hebrew and Yiddish-to-English text. These checks show that the workflow runs. They do not establish accuracy on a farbrengen.
+The automated tests cover term matching, segment boundaries, right-to-left text comparison, anonymous access and session validation. The two smaller Whisper engines ran on a synthetic English recording in a desktop browser. Both translation engines also ran on English-to-Hebrew and Yiddish-to-English text. These checks show that the workflow runs. They do not establish accuracy on a farbrengen.
 
 **Yiddish smoke test · glossary enabled**
 
@@ -80,7 +80,9 @@ The app has no server-side recording store or remote inference API. The browser 
 | File | Responsibility |
 | --- | --- |
 | [dist/app.js](./dist/app.js) | File decoding, range selection, scheduling, review and export |
-| [dist/core.mjs](./dist/core.mjs) | Model registry, language codes, segmentation, glossary and word alignment |
+| [dist/core.mjs](./dist/core.mjs) | Model registry, language codes, segmentation, translation and word alignment |
+| [dist/glossary.json](./dist/glossary.json) · [matcher](./dist/glossary.mjs) | Versioned data shared by the UI and translation workers. The owner gate covers both assets. |
+| [tests/glossary.test.mjs](./tests/glossary.test.mjs) | Checks references, form collisions, RTL text, date punctuation and contextual exceptions |
 | [dist/engine.js](./dist/engine.js) | Browser inference, progress and output for each segment |
 | [cloudflare/worker.mjs](./cloudflare/worker.mjs) | Domain, signature and session checks, protected assets |
 | [cloudflare/private-gateway.mjs](./cloudflare/private-gateway.mjs) | Separately deployed sign-in handoff |
