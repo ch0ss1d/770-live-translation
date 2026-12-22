@@ -1,0 +1,88 @@
+name: Compare streaming transcription on four fixed excerpts at normal speed
+on:
+  push:
+    branches: [eval/assemblyai-770-20261222]
+    paths: [.github/workflows/assemblyai-live.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '82d759886be59aba56ab64f9ab9a25b70bfaa8ad' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the audio in a separate, credential-free container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/clips"
+          docker run --rm --volume "$RUNNER_TEMP/clips:/clips" \
+            --volume "$PWD/scripts/streaming/inputs.py:/inputs.py:ro" \
+            debian:trixie-slim sh -ec '
+              apt-get -qq update
+              DEBIAN_FRONTEND=noninteractive apt-get -qq -y --no-install-recommends install ca-certificates ffmpeg python3 > /dev/null
+              ffmpeg -version | head -1
+              python3 -I /inputs.py /clips
+              chown -R "$1" /clips
+            ' sh "$(id -u):$(id -g)"
+      - name: Install pinned streaming library and run offline checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          echo 'websockets==16.0 --hash=sha256:9b5aca38b67492ef518a8ab76851862488a478602229112c4b0d58d63a7a4d5c --hash=sha256:1637db62fad1dc833276dded54215f2c7fa46912301a24bd94d45d46a011ceec' > "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          cd scripts/streaming
+          "$RUNNER_TEMP/venv/bin/python" -m unittest -v
+      - name: Compare verified inputs at 1x in the EU data zone
+        timeout-minutes: 11
+        env:
+          ASSEMBLYAI_API_KEY: ${{ secrets.ASSEMBLYAI_API_KEY }}
+        run: |
+          ulimit -c 0
+          "$RUNNER_TEMP/venv/bin/python" -u scripts/streaming/compare.py "$RUNNER_TEMP/clips" "$RUNNER_TEMP/results.jsonl"
+      - name: Encrypt the review file before it leaves the runner
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/results.jsonl" && rm -rf "$RUNNER_TEMP/clips"' EXIT
+          if [ ! -s "$RUNNER_TEMP/results.jsonl" ]; then exit 0; fi
+          cat > "$RUNNER_TEMP/public.crt" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEGTCCAoGgAwIBAgIUUIhCEWpU9opkrNlFGaEC7zFQ13owDQYJKoZIhvcNAQEL
+          BQAwHDEaMBgGA1UEAwwRNzcwIHJlcGxheSByZXZpZXcwHhcNMjYxMjIyMjExOTQy
+          WhcNMjYxMjI0MjExOTQyWjAcMRowGAYDVQQDDBE3NzAgcmVwbGF5IHJldmlldzCC
+          AaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALunghSMCR82bgm7y1ikBk1d
+          wt7rVPmXeV49zbreUWCEShmJs59ToAwqMoD4Btaj8cah4hjFWvTqchxUdJDS23jI
+          ApS4m8mP4Kfi5i5sSx6HPbAF7aHEqdgSWtjEEOHakb7UAujhc0drjXhQ0o+dGo5J
+          sz+RV+3KxJpK8ZAqVjx0VXb11H1yyirlZ6GTfiqfjo+EHKs/8zGhgJkwdPYGUW6Q
+          /tbL1i8+f5KjjsQIU8DkFWPgNIIvNJ3F4yI8r4snBCvpX9TPjQxoTI7EEgt2TCjB
+          UyaLHqqPi85XPCWQm1gpNA9ifPOIK+lcHapxnjEUBUcsuxvw0lyZZWuFhONirUtQ
+          8HnKlRGYxDQ7GTZoudynlxa1LfjSIAPaux1+qreqh+ApPVLafEsvT068zkEJ15zy
+          pcf1SqzyGoZjvpedcIYp80JqwHrkTSM6tAWb6/A92JB2SPdGYNh16UfNfD/byD+m
+          vEfx/D561KnlND36EfHVbCLtUKmxzpDEIFp/Af1g5QIDAQABo1MwUTAdBgNVHQ4E
+          FgQU3gGlb0xStsHTpG3GoJaNHzxeAgAwHwYDVR0jBBgwFoAU3gGlb0xStsHTpG3G
+          oJaNHzxeAgAwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAVlf/
+          fzQ9Wld8M8qSgJmmDYPMi7xyVoU+Jt2t58RFPkMpz7wLZ/8AE5UfA7lqSM5UuAJo
+          IVMkdYBuIG9jJCIbaey5Ogu8qJc1J6qAWPSTY9WD+0rR67ZQAUJAtLT61KUSb3cr
+          0+gjMAjApWmrAEm9neEr/AwE78un0ygCM4f3NksC59QcYoAWuVmtpLqwr0e9R4Rz
+          zMgEBqOfU5C/cAGHcFGj87xK34nI3D4QTyWY0Pq+yypGZNpEQniL3wTJbZ/LmyRU
+          9dhLGDH3t4CLUyx3v1jbn1Mdk0O077xZ4gDFT0YQkgnCizBsV1WIskdIPrvp+FVf
+          3ukJoK55Sb8x0SAeML2dPNy+mWyTx87GV9h4qx6PZBVlwct+W7SQMFnOkstRg54L
+          vM19hMzTnoX95xVYseMib3N7w7QZfD/Slq/OjAqoi15IdYre99J4Nlmdx5AFBUdp
+          O/I75Z42LrhKye8fksZqzzT8qV1QW/8H/6uDy/hrEeDzEmvs4tu4wRLGd/cH
+          -----END CERTIFICATE-----
+          CERT
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/results.jsonl" -out review.cms "$RUNNER_TEMP/public.crt"
+      - if: always() && hashFiles('review.cms') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: private-review
+          path: review.cms
+          if-no-files-found: error
+          retention-days: 1
