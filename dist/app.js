@@ -1,5 +1,7 @@
 import {searchGlossary,forms,sources,sourceUrl,glossaryVersion} from './glossary.mjs'
-import {models,languages,glossary,parts,windows,textSegments,time,stamp,differences} from './core.mjs'
+import {models,languages,glossary,parts,engineGroups,textSegments,time,stamp,differences} from './core.mjs'
+import {parseCues,planWindows,clock} from './timing.mjs'
+import {confirmed,differencesToReview,listenFor,webVTT} from './fidelity.mjs'
 const $=id=>document.getElementById(id)
 const icons={
  book:'M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15',
@@ -42,7 +44,7 @@ const letters=['A','B']
 let mode='asr',track=null,task=null,loading=false,toastTimer
 const audio=$('audio')
 const activeKeys={asr:['tiny','base'],mt:['m2m','nllb']}
-let runs=[],drafts={asr:['',''],mt:['','']},sourceTiming=null,sourceName='Manual'
+let runs=[],drafts={asr:['',''],mt:['','']},sourceTiming=null,sourceName='Manual',reviewOrigin=null
 const sampleText='What does it mean to make a home for God in this world? Think of the dollar you set aside this morning for charity. You took something physical, and used it to help someone else.'
 let selected=()=>activeKeys[mode]
 const language=()=>$('lang').value
@@ -77,7 +79,7 @@ function openGlossary(focusTerm){
   for(const entry of matches){
    const row=make('article','entry')
    const title=make('div','flex term-title')
-   const badge=entry.protect?(entry.reviewForms?'Some forms protected':'Protected'):'Check context'
+   const badge=entry.isolated?'Only on its own':entry.protect?(entry.reviewForms?'Some forms protected':'Protected'):'Check context'
    title.append(make('strong','',entry.en),make('span','term-status'+(entry.protect?' fixed':''),badge))
    row.append(title,make('p','',entry.sense.en))
    for(const lang of ['he','yi']){
@@ -121,7 +123,7 @@ function openGlossary(focusTerm){
 $('terms').onclick=()=>openGlossary()
 $('help').onclick=()=>{
  const area=modal('How it works')
- area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. For a language switch, move the playhead, choose Use playhead and compare that passage separately.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to listen again. Highlights show wording differences, not errors.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection uses fixed captions for selected terms. Matches marked Check context stay in the sentence for the model to translate. Select a match to read its meanings and references. The lab translates pieces around protected terms separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
+ area.innerHTML='<h3>Compare a short passage</h3><p>Choose a recording or try the 10-second synthetic English sample. Set the dominant spoken language. For a language switch, pause and mark the start and return under <b>Mark language switches</b>. Base + Yiddish sends only the passages you mark as Yiddish to the specialist on this device.</p><p>Choose a model for each side. Run both, or select Paste result to compare with an outside engine or a human draft. Click a timestamp to replay that passage. Highlights show wording differences. Review prompts can miss errors or flag correct wording. Listen for names, numbers, quotations and changes of meaning. Start from A or B, or type your own correction. Confirm only what you can verify. Hold anything uncertain.</p><h3>Compare translations fairly</h3><p>Choose Translation, then select a transcript or paste your own. Correct any misheard words in the shared text. Translate confirmed passages to leave out held and unchecked drafts. Each marked language travels with its line. Text already in the target language is copied unchanged. Both models translate the same version. Switch the target to compare another language.</p><p>Glossary protection uses fixed captions for selected terms. Matches marked Check context stay in the sentence for the model to translate. Select a match to read its meanings and references. The lab translates pieces around protected terms separately. This can affect grammar. Turn it off to compare raw engines. It cannot repair misheard phrases.</p><h3>Downloads and privacy</h3><p>First runs fetch model files from Hugging Face and the browser runtime from jsDelivr. Use desktop Chrome or Edge on Wi-Fi, especially for translations. The models run one at a time to reduce memory use. Some phones may run out of memory.</p><p>Audio and results stay in the current tab. This app does not save them on a server. Export your review before closing or replacing the recording. JSON includes the review decisions for comparisons in this tab. WebVTT contains only confirmed timed lines from the selected comparison. The browser may cache downloaded models.</p><h3>Evaluation only</h3><p>Review AI output with a knowledgeable speaker, especially quotations, names and niggunim. NLLB-200 is for noncommercial research. This prototype does not identify speakers or reliably detect language switches.</p>'
  for(const m of Object.values(models).filter(m=>m.id)){const a=make('a','',m.name);a.href='https://huggingface.co/'+m.id;a.target='_blank';a.rel='noopener noreferrer';area.append(a,'  ')}
 }
 function requestRemove(then){
@@ -133,9 +135,10 @@ function requestRemove(then){
  area.append(tools)
 }
 function clean(){
- audio.pause();audio.removeAttribute('src');audio.load()
+ stopReplay();audio.pause();audio.removeAttribute('src');audio.load()
+ $('cues').value='';$('cuePanel').open=false
  if(track)URL.revokeObjectURL(track.url)
- track=null;runs=[];drafts={asr:['',''],mt:['','']};$('sourceText').value='';sourceName='Manual';sourceTiming=null
+ track=null;reviewOrigin=null;runs=[];drafts={asr:['',''],mt:['','']};$('sourceText').value='';sourceName='Manual';sourceTiming=null
  $('start').value='0:00';$('clip').value='60';$('drop').hidden=false;$('player').hidden=true;$('speed').textContent='1×'
  $('wave').getContext('2d').clearRect(0,0,$('wave').width,$('wave').height)
  warn();svgWave()
@@ -207,30 +210,53 @@ function draw(){
  c.fillStyle='#4531bc';c.fillRect(audio.currentTime*s,0,1.5,h)
 }
 window.addEventListener('resize',()=>track?draw():svgWave())
+let replayFrame
+function stopReplay(){cancelAnimationFrame(replayFrame)}
+function replay(seg){
+ stopReplay()
+ audio.currentTime=seg.start
+ const untilEnd=()=>{
+  if(audio.currentTime>=seg.end){audio.pause();return}
+  if(!audio.paused)replayFrame=requestAnimationFrame(untilEnd)
+ }
+ play()
+ replayFrame=requestAnimationFrame(untilEnd)
+}
 async function play(){try{await audio.play()}catch{warn('Playback was blocked. Use the play control or try another format.')}}
-$('play').onclick=()=>audio.paused?play():audio.pause()
+$('play').onclick=()=>{stopReplay();audio.paused?play():audio.pause()}
 audio.onplay=()=>{$('play').innerHTML=icon('pause');$('play').ariaLabel='Pause'}
 audio.onpause=()=>{$('play').innerHTML=icon('play');$('play').ariaLabel='Play'}
 $('speed').onclick=()=>{const all=[1,1.25,1.5,2,.75,.5];audio.playbackRate=all[(all.indexOf(audio.playbackRate)+1)%all.length];$('speed').textContent=audio.playbackRate+'×'}
-$('seek').oninput=()=>{audio.currentTime=+$('seek').value;draw()}
+$('seek').oninput=()=>{stopReplay();audio.currentTime=+$('seek').value;draw()}
 audio.ontimeupdate=()=>{
  if(!track)return
  $('clock').textContent=stamp(audio.currentTime);$('seek').value=audio.currentTime;draw()
  for(const el of $('results').children)el.classList.toggle('active',audio.currentTime>=Number(el.dataset.start)&&audio.currentTime<Number(el.dataset.end))
 }
-$('here').onclick=()=>{$('start').value=stamp(audio.currentTime);changeRange()}
+$('here').onclick=()=>{$('start').value=clock(audio.currentTime);changeRange()}
 function changeRange(){warn();update();draw()}
-$('start').onchange=()=>{const t=time($('start').value);if(Number.isFinite(t))$('start').value=stamp(t);changeRange()}
+$('start').onchange=()=>{const t=time($('start').value);if(Number.isFinite(t))$('start').value=clock(t);changeRange()}
 $('clip').onchange=changeRange
+$('cues').oninput=changeRange
+$('addCue').onclick=()=>{
+ try{
+  const cues=parseCues($('cues').value),start=Number(audio.currentTime.toFixed(3))
+  const rows=cues.filter(c=>c.start!==start).concat({start,lang:$('cueLang').value}).sort((a,b)=>a.start-b.start)
+  $('cues').value=rows.map(c=>clock(c.start)+' '+c.lang).join('\n')
+  changeRange()
+ }catch(e){warn(e.message)}
+}
 function targets(){
  const keep=$('target').value
- $('target').replaceChildren(...['en','he','yi'].filter(k=>k!==language()).map(k=>option(k,languages[k])))
- if(keep&&keep!==language())$('target').value=keep
+ const mixed=sourceTiming?.some(s=>s.lang&&s.lang!==language())
+ const choices=['en','he','yi'].filter(k=>mixed||k!==language())
+ $('target').replaceChildren(...choices.map(k=>option(k,languages[k])))
+ if(choices.includes(keep))$('target').value=keep
  if(language()!=='yi')activeKeys.asr=activeKeys.asr.map((k,i)=>k==='ivrit'?(activeKeys.asr[1-i]==='base'?'tiny':'base'):k)
 }
 function switchMode(key){
  if(task)return
- mode=key;warn()
+ mode=key;warn();targets()
  for(const k of ['asr','mt'])$(k).setAttribute('aria-pressed',String(k===key))
  $('source').hidden=$('to').hidden=mode!=='mt'
  $('fromlabel').textContent=mode==='asr'?'Spoken language':'From'
@@ -239,14 +265,19 @@ function switchMode(key){
 }
 $('asr').onclick=()=>switchMode('asr')
 $('mt').onclick=()=>switchMode('mt')
-$('lang').onchange=()=>{targets();switchMode(mode)}
+$('lang').onchange=()=>{
+ if(mode==='mt'&&sourceTiming){
+  reviewOrigin=null;sourceTiming=sourceTiming.map(({lang,...s})=>s)
+  sourceName='Language override'
+ }
+ targets();switchMode(mode)
+}
 $('target').onchange=()=>update()
 $('protect').onchange=()=>update()
 $('sourceText').oninput=()=>{
- const lines=$('sourceText').value.split(/\r?\n/).map(t=>t.trim())
- sourceTiming=sourceTiming?.length===lines.length&&lines.every(t=>t&&t.length<=300)
-   ?sourceTiming.map((seg,i)=>({...seg,text:lines[i]})):null
- sourceName='Edited text';refreshSource();renderReview()
+ const original=reviewOrigin?.filter(r=>r.state==='confirmed').map(r=>r.text.trim().replace(/[\r\n]+/g,' ')).join('\n')
+ sourceName=original&&original===$('sourceText').value?'Confirmed transcript':'Edited text'
+ targets();refreshSource();renderReview()
 }
 function renderSlots(){
  $('slots').replaceChildren()
@@ -267,22 +298,30 @@ function renderSlots(){
    t.oninput=()=>{drafts[mode][i]=t.value;renderReview()};slot.append(t)
   }else{
    const meta=make('div','meta')
-   meta.innerHTML=icon('box',16)+'~'+model.mb+' MB<span class="sep"></span><span class="extra">'+(model.only?'Yiddish only':mode==='mt'?'Translation':'Multilingual')+'</span>'
+   meta.innerHTML=icon('box',16)+'~'+model.mb+' MB<span class="sep"></span><span class="extra">'+(key==='mixed'?'Marked switches':model.only?'Yiddish only':mode==='mt'?'Translation':'Multilingual')+'</span>'
    slot.append(meta)
   }
   $('slots').append(slot)
  })
 }
 function setSource(run,i){
- const arr=run.segments.map((seg,k)=>({...seg,text:run.outputs[i].lines[k]||''})).filter(seg=>seg.text)
+ const arr=i==null?confirmed(run):run.segments.map((seg,k)=>({...seg,text:run.outputs[i].lines[k]||''})).filter(seg=>seg.text)
  if(!arr.length)return announce('There is no recognized speech to use yet.')
- sourceTiming=arr;sourceName=models[run.keys[i]].name+' · '+letters[i]
- $('sourceText').value=arr.map(seg=>seg.text).join('\n')
+ reviewOrigin=i==null?run.reviews:null
+ sourceTiming=arr.every(s=>s.start!=null)?arr:null;sourceName=i==null?'Confirmed transcript':models[run.keys[i]].name+' · '+letters[i]+' · unreviewed'
+ $('lang').value=run.lang;targets()
+ $('sourceText').value=arr.map(seg=>seg.text.replace(/[\r\n]+/g,' ')).join('\n')
  switchMode('mt');$('work').scrollIntoView({block:'start',behavior:'smooth'})
 }
 function refreshSource(){
- const hits=new Map()
- for(const {term,protect} of parts($('sourceText').value)){
+ const hits=new Map(),lines=$('sourceText').value.split(/\r?\n/)
+ const timed=sourceTiming?.every(s=>s.start!=null)
+ const info=$('sourceInfo')
+ info.hidden=!$('sourceText').value
+ info.textContent=sourceName+(timed?' · '+sourceTiming.length+' timed lines. Keep one passage per line.':' · No audio timing')
+ if(sourceTiming?.some(s=>s.lang&&s.lang!==language()))
+  info.textContent+=' Language cues apply. Lines already in '+languages[$('target').value]+' stay as spoken.'
+ for(const {term,protect} of lines.flatMap(parts)){
   if(term)hits.set(term,(hits.get(term)??true)&&protect)
  }
  $('matches').textContent=hits.size?hits.size+' glossary '+(hits.size===1?'match':'matches'):''
@@ -296,26 +335,35 @@ function refreshSource(){
   $('hints').append(chip)
  }
  $('use').replaceChildren()
- const latest=runs.find(r=>r.mode==='asr'&&r.lang===language()&&r.segments[0].start===interval()?.start&&r.segments.at(-1).end===interval()?.end)
+ if(timed){
+  if(lines.length!==sourceTiming.length||lines.some(l=>!l.trim()))info.textContent='Restore '+sourceTiming.length+' nonempty lines to keep timing, or detach timing to translate as plain text.'
+  $('use').append(btn('Detach timing','smallbtn',()=>{sourceTiming=null;reviewOrigin=null;sourceName='Edited text';targets();update()}))
+ }
+ const latest=runs.find(r=>r.mode==='asr'&&r.lang===language()&&r.cues===$('cues').value.trim()&&r.segments[0].start===interval()?.start&&r.segments.at(-1).end===interval()?.end)
+ if(latest&&confirmed(latest).length)$('use').append(btn('Use confirmed','smallbtn',()=>setSource(latest)))
  if(latest)latest.outputs.forEach((out,i)=>{if(out.lines.some(Boolean))$('use').append(btn('Use '+letters[i],'smallbtn',()=>setSource(latest,i)))})
- if(track?.example&&language()==='en')$('use').append(btn('Use sample text','smallbtn',()=>{$('sourceText').value=sampleText;sourceTiming=[{text:sampleText,start:0,end:track.duration}];sourceName='Sample script';update()}))
+ if(track?.example&&language()==='en')$('use').append(btn('Use sample text','smallbtn',()=>{reviewOrigin=null;$('sourceText').value=sampleText;sourceTiming=[{text:sampleText,start:0,end:track.duration}];sourceName='Sample script';targets();update()}))
 }
 function update(){
  const c=interval()
- $('bounds').textContent=c?stamp(c.start)+' – '+stamp(c.end):'Enter a valid start time'
- const mb=selected().reduce((sum,k)=>sum+models[k].mb,0)
+ $('bounds').textContent=c?clock(c.start)+' – '+clock(c.end):'Enter a valid start time'
+ $('cuePanel').hidden=mode!=='asr'
+ const cues=$('cues').value.trim()
+ $('cueCount').textContent=cues?' · '+cues.split(/\n/).filter(row=>row.trim()).length+' marked':''
+ const downloads=new Set(selected().flatMap(k=>k==='mixed'?['ivrit','base']:[k]))
+ const mb=[...downloads].reduce((sum,k)=>sum+models[k].mb,0)
  $('size').textContent=mb?'First download · about '+(mb>=1000?(mb/1000).toFixed(2)+' GB':mb+' MB')+' of models':'Compare pasted results'
  $('note').textContent=mb?mb>=600?'Use a desktop on Wi-Fi. Models run one at a time.':'Plus browser runtime. Downloaded files can be cached.':'No model download needed.'
  $('run').innerHTML=icon('compare',19)+(mb?'Run comparison':'Compare text')
  refreshSource();renderReview()
 }
 function lock(){
- for(const el of document.querySelectorAll('#slots select,#slots textarea,#lang,#target,#sourceText,#protect,#use button,#start,#clip,#here,#remove,#asr,#mt,#file,#browse,#sample'))el.disabled=!!task||loading
+ for(const el of document.querySelectorAll('#slots select,#slots textarea,#lang,#target,#sourceText,#protect,#use button,#start,#clip,#here,#cueLang,#cues,#addCue,#remove,#asr,#mt,#file,#browse,#sample'))el.disabled=!!task||loading
  $('run').disabled=loading
 }
 function runId(){
  const range=interval()
- return JSON.stringify([mode,language(),mode==='mt'?[$('target').value,$('sourceText').value,$('protect').checked,sourceTiming?.map(s=>s.start)]:range,selected(),selected().map((k,i)=>k==='import'?drafts[mode][i]:null)])
+ return JSON.stringify([mode,language(),mode==='mt'?[$('target').value,$('sourceText').value,$('protect').checked,sourceTiming?.map(s=>[s.start,s.end,s.lang]),sourceName]:[range,$('cues').value.trim()],selected(),selected().map((k,i)=>k==='import'?drafts[mode][i]:null)])
 }
 const current=()=>runs.find(r=>r.id===runId())
 function combined(out){return out.lines.filter(t=>t?.trim()).join('\n')}
@@ -323,7 +371,11 @@ function readSegments(){
  if(mode==='mt'){
   const s=$('sourceText').value.trim()
   if(!s)throw Error('Choose a transcript under Transcription or paste the text both engines should translate.')
-  return sourceTiming||textSegments(s)
+  if(!sourceTiming)return textSegments(s)
+  const lines=$('sourceText').value.split(/\r?\n/).map(t=>t.trim())
+  if(lines.length!==sourceTiming.length||lines.some(line=>!line))
+   throw Error('Keep one nonempty line per timed passage or choose Detach timing.')
+  return sourceTiming.map((seg,i)=>({...seg,text:lines[i]}))
  }
  if(!track){
   if(selected().every(k=>k==='import'))return [{text:''}]
@@ -331,12 +383,13 @@ function readSegments(){
  }
  const clip=interval()
  if(!clip)throw Error('Set the clip start to a time inside your recording, such as 0:00.')
- return windows(track.pcm,clip.start,clip.end)
+ return planWindows(track.pcm,clip.start,clip.end,language(),parseCues($('cues').value))
 }
 function importedLines(input,n){
  if(!input.trim())throw Error('Paste text in each imported result box, or select a model instead.')
  if(n===1)return [input.trim()]
- const lines=input.trim().split(/\r?\n/)
+ const lines=input.split(/\r?\n/)
+ if(lines.length===n+1&&!lines.at(-1).trim())lines.pop()
  if(lines.length!==n)throw Error('The clip has '+n+' segments. Provide one line per segment for each pasted result. For a single audio segment choose a shorter clip.')
  return lines
 }
@@ -347,15 +400,15 @@ function errorText(msg){
  if(msg.stage==='weights')return 'The model download or setup failed. Check access to Hugging Face and available memory.'+more
  return 'Model processing stopped. Try a shorter passage or a smaller model.'+more
 }
-function processOne(run,i,job){
- const key=run.keys[i],out=run.outputs[i]
+function processOne(run,i,job,key,indices){
+ const out=run.outputs[i],segments=indices.map(j=>run.segments[j])
  out.state='Loading runtime';renderReview()
  return new Promise(resolve=>{
   let worker,timeout,finished=false
   const finish=(state,error='')=>{
    if(finished)return
    finished=true;clearTimeout(timeout);worker?.terminate()
-   out.state=state;out.error=error;out.seconds=+((performance.now()-start)/1000).toFixed(1)
+   out.state=state;out.error=error;out.seconds=+((out.seconds||0)+(performance.now()-start)/1000).toFixed(1)
    job.cancel=null;renderReview();resolve()
   }
   const start=performance.now()
@@ -371,14 +424,14 @@ function processOne(run,i,job){
     if(m.type==='failure'){out.detail=m.info;finish('Failed',errorText(m));return}
     if(m.type==='complete'){finish('Complete');return}
     if(m.type==='download')out.state='Loading model · '+m.mb+' MB'
-    if(m.type==='progress')out.state='Processing '+(m.i+1)+' of '+run.segments.length
-    if(m.type==='line'){out.lines[m.i]=m.text;renderLines(run)}
+    if(m.type==='progress')out.state=models[key].name+' · '+(m.i+1)+' of '+segments.length
+    if(m.type==='line'){out.lines[indices[m.i]]=m.text;renderLines(run)}
     showStatus(run,i)
    }
-   const payload={segments:run.segments,key,lang:run.lang,target:run.target,protect:run.protect}
+   const payload={segments,key,lang:run.lang,target:run.target,protect:run.protect}
    if(run.mode==='asr'){
-    payload.offset=run.segments[0].start
-    payload.pcm=track.pcm.slice(Math.round(payload.offset*16000),Math.round(run.segments.at(-1).end*16000))
+    payload.offset=segments[0].start
+    payload.pcm=track.pcm.slice(Math.round(payload.offset*16000),Math.round(segments.at(-1).end*16000))
    }
    worker.postMessage(payload,payload.pcm?[payload.pcm.buffer]:[])
   }catch{finish('Failed','Cannot start this model. Try another browser or a smaller clip.')}
@@ -387,22 +440,23 @@ function processOne(run,i,job){
 async function compare(){
  if(task){task.stopped=true;task.cancel?.();return}
  warn()
- let segments,outputs
+ let segments,outputs,groups
  try{
   segments=readSegments()
+  groups=selected().map(key=>engineGroups(key,segments))
   outputs=selected().map((k,i)=>k==='import'?{state:'Pasted',lines:importedLines(drafts[mode][i],segments.length)}:{state:'Waiting',lines:[]})
  }catch(e){warn(e.message);return}
  const id=runId(),existing=current()
  if(existing&&existing.outputs.every(o=>['Complete','Pasted'].includes(o.state))){
   const area=modal('Run this comparison again?')
-  area.append(make('p','','This replaces the current results. Your review notes and selection will stay with this comparison.'))
+  area.append(make('p','','The previous results and notes will remain in the review exports. The new run starts with no confirmed passages.'))
   area.append(btn('Run again','primary',()=>{$('dialog').close();begin()}));return
  }
  await begin()
  async function begin(){
   const run={id,mode,lang:language(),keys:[...selected()],target:mode==='mt'?$('target').value:null,protect:mode==='mt'&&$('protect').checked,
-    source:mode==='mt'?sourceName:null,segments,outputs,vote:existing?.vote||'',notes:existing?.notes||'',created:new Date().toISOString()}
-  if(existing)runs=runs.filter(r=>r.id!==id)
+    source:mode==='mt'?sourceName:null,cues:mode==='asr'?$('cues').value.trim():undefined,
+    segments,outputs,reviews:segments.map(()=>({state:'pending',text:''})),vote:'',notes:'',created:new Date().toISOString()}
   runs.unshift(run)
   const job={stopped:false};task=job;lock()
   $('run').classList.add('stop');$('run').innerHTML=icon('stop')+'Stop'
@@ -413,7 +467,11 @@ async function compare(){
     if(run.keys[i]==='import')continue
     if(job.stopped){outputs[i].state='Stopped';continue}
     if(existing?.outputs[i].state==='Complete'&&existing.outputs.some(o=>o.state==='Failed'||o.state==='Stopped')){outputs[i]=existing.outputs[i];continue}
-    await processOne(run,i,job)
+    for(const [key,indices] of groups[i]){
+     if(job.stopped)break
+     await processOne(run,i,job,key,indices)
+     if(outputs[i].error)break
+    }
    }
   }finally{
    task=null;$('run').classList.remove('stop');update();lock()
@@ -430,7 +488,7 @@ function showStatus(run,i){
  status.textContent=out.error||out.state+(out.seconds!=null?' · '+out.seconds+' s including setup':'')
  const progress=box.querySelector('progress')
  progress.hidden=!!out.error||['Waiting','Complete','Stopped','Pasted'].includes(out.state)
- if(out.lines.length)progress.value=out.lines.length/run.segments.length
+ if(out.lines.length)progress.value=out.lines.filter(t=>t!=null).length/run.segments.length
  else progress.removeAttribute('value')
  if(out.error&&out.detail){
   const more=make('details');more.append(make('summary','','Technical details'),make('small','',out.detail));status.append(more)
@@ -454,10 +512,11 @@ function renderReview(){
   const progress=make('progress');progress.ariaLabel='Progress '+letters[i]
   const msg=make('div','state');msg.setAttribute('role','status')
   box.append(top,msg,progress)
-  if(mode==='asr'&&combined(out)&&!task)box.append(btn('Translate '+letters[i],'link',()=>setSource(run,i)))
+  if(mode==='asr'&&combined(out)&&!task)box.append(btn('Translate raw '+letters[i],'link',()=>setSource(run,i)))
   $('summary').append(box);showStatus(run,i)
  })
  renderLines(run)
+ updateReviewActions(run)
  $('verdict').hidden=!!task||!run.outputs.some(out=>combined(out))
  $('notes').value=run.notes
  $('notes').oninput=()=>{run.notes=$('notes').value}
@@ -471,18 +530,80 @@ function renderReview(){
  }
  $('export').disabled=!!task
 }
+function updateReviewActions(run){
+ $('reviewActions').hidden=!!task
+ const n=confirmed(run).length,held=run.reviews.filter(r=>r.state==='held').length
+ $('reviewCount').textContent=n+' of '+run.segments.length+' confirmed · '+held+' held'
+ $('useReviewed').hidden=run.mode!=='asr'
+ $('useReviewed').disabled=!n
+ $('useReviewed').onclick=()=>setSource(run)
+}
+function reviewPassage(run,j){
+ const box=make('section','passageReview'),r=run.reviews[j],source=run.segments[j].text
+ const [a,b]=run.outputs.map(out=>out.lines[j]||'')
+ const notes=new Set([a,b,source||''].flatMap(line=>listenFor(line)))
+ if(run.mode==='asr'){
+  const lang=run.segments[j].lang||run.lang
+  const script=lang==='en'?/[a-z]/i:/[א-ת]/
+  for(const [i,text] of [a,b].entries())if(text&&!script.test(text))notes.add('Check '+letters[i]+' for an unexpected language or writing system.')
+ }
+ const check=(prefix,x,y)=>{
+  const changes=differencesToReview(x,y)
+  if(changes.length)notes.add(prefix+' · '+changes.join(' · '))
+ }
+ if(run.mode==='asr')check('A and B differ',a,b)
+ else{check('Check A',source,a);check('Check B',source,b)}
+ if(notes.size){
+  const aside=make('aside','listen')
+  aside.append(make('strong','','Check the wording'))
+  for(const note of notes)aside.append(make('div','',note))
+  box.append(aside)
+ }
+ const editor=make('details','editor'),summary=make('summary')
+ const field=make('textarea')
+ field.rows=2;field.dir='auto';field.value=r.text
+ field.ariaLabel='Review passage '+(j+1)
+ field.placeholder=run.mode==='asr'?'Type only what you heard, or start from A or B.':'Enter the faithful caption. Keep explanations in the notes.'
+ const controls=make('div','flex'),choices=make('div','choices'),decide=make('div','choices')
+ function change(state){
+  if(editor.isConnected&&run.mode==='asr'&&r.state==='confirmed'&&sourceName==='Confirmed transcript'&&reviewOrigin===run.reviews){
+   sourceTiming=null;reviewOrigin=null;sourceName='Manual';$('sourceText').value=''
+  }
+  r.text=field.value;r.state=state
+  summary.textContent=({pending:r.text?'Draft':'Review',held:'Held',confirmed:'Confirmed'})[state]+
+    (run.mode==='asr'?' transcript':' translation')
+  editor.dataset.state=state
+  approve.disabled=!r.text.trim()||state==='confirmed'
+  hold.disabled=state==='held'
+  if(editor.isConnected)updateReviewActions(run)
+ }
+ field.oninput=()=>change('pending')
+ for(const [i,line] of [a,b].entries())if(line)choices.append(btn('Start from '+letters[i],'smallbtn',()=>{
+  field.value=line;change('pending');field.focus()
+ }))
+ const hold=btn('Hold','smallbtn',()=>change('held'))
+ const approve=btn('Confirm','smallbtn confirm',()=>change('confirmed'))
+ decide.append(hold,approve);controls.append(choices,decide)
+ editor.append(summary,field,controls)
+ editor.open=!!r.text||r.state==='held'
+ box.append(editor)
+ change(r.state)
+ return box
+}
 function renderLines(run){
  $('results').replaceChildren()
  const [a,b]=run.outputs
  run.segments.forEach((seg,j)=>{
   const x=a.lines[j],y=b.lines[j]
-  if(x===undefined&&y===undefined)return
+  if(task&&x===undefined&&y===undefined)return
   const row=make('div','panel row'),timebar=make('div','time')
   if(seg.start!==undefined&&track){
    row.dataset.start=seg.start;row.dataset.end=seg.end
-   const listen=btn('','',()=>{audio.currentTime=seg.start;play()});listen.innerHTML=icon('play',12)+stamp(seg.start)+' – '+stamp(seg.end)
+   const listen=btn('','',()=>replay(seg));listen.innerHTML=icon('play',12)+clock(seg.start)+' – '+clock(seg.end)
+   listen.title='Replay this passage'
    timebar.append(listen)
   }else timebar.append(make('small','','Passage '+(j+1)))
+  if(seg.lang)timebar.append(make('small','',languages[seg.lang]+(seg.lang===run.target?' · already in target language':'')))
   row.append(timebar)
   if(run.mode==='mt'){const original=make('p','original',seg.text);original.dir='auto';row.append(original)}
   const grid=make('div','columns'),diff=x&&y&&$('diff').checked?differences(x,y):null
@@ -491,7 +612,7 @@ function renderLines(run){
    cell.append(make('span','badge '+(i?'b':'a'),letters[i]))
    const value=run.outputs[i].lines[j]
    if(value){
-    line.dir='auto';line.lang=run.target||run.lang
+    line.dir='auto';line.lang=run.target||seg.lang||run.lang
     if(!diff)line.textContent=value
     else{
      let ix=0
@@ -500,7 +621,9 @@ function renderLines(run){
    }else line.append(make('small','',value===''?'No speech or text returned':run.outputs[i].state))
    cell.append(line);grid.append(cell)
   }
-  row.append(grid);$('results').append(row)
+  row.append(grid)
+  if(!task)row.append(reviewPassage(run,j))
+  $('results').append(row)
  })
 }
 $('diff').onchange=()=>{if(current())renderLines(current())}
@@ -511,19 +634,24 @@ function save(data,type,ext){
 }
 $('export').onclick=()=>{
  const area=modal('Export comparisons')
- area.append(make('p','',runs.length+' comparison'+(runs.length===1?'':'s')+' from this session. Includes text, model names, timing and review notes. The audio stays out of the export.'))
+ area.append(make('p','',runs.length+' comparison'+(runs.length===1?'':'s')+' from this session. JSON, CSV and text include raw results, corrections and held drafts. Audio stays on this device. Reviews are private and grant no training permission.'))
  const actions=make('div','actions')
- const data=runs.map(({id,...run})=>({...run,engines:run.keys.map(k=>models[k].id||'manual')}))
- actions.append(btn('JSON','outline',()=>save(JSON.stringify({recording:track?.name||null,glossaryVersion,runs:data},null,2),'application/json','json')))
+ const data=runs.map(({id,...run})=>({...run,engines:run.keys.map(k=>k==='mixed'?{yi:models.ivrit.id,he:models.base.id,en:models.base.id}:models[k].id||'manual')}))
+ const vtt=webVTT(current())
+ if(vtt){
+  area.append(make('p','','WebVTT includes only the confirmed lines from this comparison, timed to the original recording.'))
+  actions.append(btn('Confirmed WebVTT','outline',()=>save(vtt,'text/vtt;charset=utf-8','vtt')))
+ }
+ actions.append(btn('JSON','outline',()=>save(JSON.stringify({recording:track?.name||null,glossaryVersion,runtime:'Transformers.js 3.8.1',trainingPermission:'not granted',runs:data},null,2),'application/json','json')))
  actions.append(btn('CSV','outline',()=>{
-  const table=[['Mode','Language','Target','Glossary','Start seconds','End seconds','Source text','Engine A','Status A','Output A','Engine B','Status B','Output B','Preference','Notes']]
-  for(const r of data)r.segments.forEach((s,i)=>table.push([r.mode,r.lang,r.target,r.protect,s.start,s.end,s.text,...r.keys.flatMap((k,j)=>[models[k].name,r.outputs[j].state,r.outputs[j].lines[i]]),r.vote,r.notes]))
+  const table=[['Mode','Language','Target','Glossary','Start seconds','End seconds','Source text','Engine A','Status A','Output A','Engine B','Status B','Output B','Preference','Notes','Passage language','Review status','Reviewer text']]
+  for(const r of data)r.segments.forEach((s,i)=>table.push([r.mode,r.lang,r.target,r.protect,s.start,s.end,s.text,...r.keys.flatMap((k,j)=>[models[k].name,r.outputs[j].state,r.outputs[j].lines[i]]),r.vote,r.notes,s.lang||r.lang,r.reviews[i].state,r.reviews[i].text]))
   const safe=v=>'"'+String(v??'').replace(/^\s*[=+@-]/,x=>"'"+x).replaceAll('"','""')+'"'
   save('\uFEFF'+table.map(row=>row.map(safe).join(',')).join('\r\n'),'text/csv;charset=utf-8','csv')
  }))
  actions.append(btn('Readable text','primary',()=>{
   const text=data.map(r=>[r.mode.toUpperCase()+' · '+languages[r.lang]+(r.target?' / '+languages[r.target]+' · Glossary '+(r.protect?'on':'off'):''),
-   ...r.segments.map((s,i)=>[s.start==null?'Passage '+(i+1):stamp(s.start)+' – '+stamp(s.end),s.text,...r.keys.map((k,j)=>letters[j]+' · '+models[k].name+'\n'+(r.outputs[j].lines[i]??r.outputs[j].state))].filter(Boolean).join('\n\n')),
+   ...r.segments.map((s,i)=>[s.start==null?'Passage '+(i+1):clock(s.start)+' – '+clock(s.end),languages[s.lang||r.lang],s.text,...r.keys.map((k,j)=>letters[j]+' · '+models[k].name+'\n'+(r.outputs[j].lines[i]??r.outputs[j].state)),'Review · '+r.reviews[i].state,r.reviews[i].text].filter(Boolean).join('\n\n')),
    'Preference  '+(r.vote||'Unrated'),r.notes].join('\n\n')).join('\n\n————————\n\n')
   save(text,'text/plain;charset=utf-8','txt')
  }))

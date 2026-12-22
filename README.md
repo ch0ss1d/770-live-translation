@@ -6,9 +6,9 @@
 
 ## Try a comparison
 
-1. On a desktop browser, choose **Try sample** for an English recording made with speech synthesis, or select a local recording up to 100 MB. Start with a short passage and select the main spoken language. For speakers who switch languages, compare separate clips.
-2. Under **Transcription**, try Whisper Tiny and Whisper Base. The Yiddish specialist is an additional option for Yiddish. Use the same time range for both engines.
-3. For **Translation**, use either result as the shared transcript or type your own. Correct any mistranscribed words first. Pick one target per run. Compare M2M-100 and NLLB-200, then run the other target separately.
+1. On a desktop browser, choose **Try sample** for an English recording made with speech synthesis, or select a local recording up to 100 MB. Start with a short passage and select the main spoken language. For a language switch, mark the start and the return below the player.
+2. Under **Transcription**, try Whisper Tiny and Whisper Base. Use Yiddish Whisper for a Yiddish clip or **Base + Yiddish** for marked switches. Both columns use identical time ranges.
+3. Replay a timestamp. Choose **Review transcript** and correct the words. Use **Translate confirmed passages** to send only checked lines to both translators. For separate experiments, you can still compare raw transcripts or paste your own. Pick one target per run. Compare M2M-100 and NLLB-200, then run the other target separately.
 4. Toggle glossary protection to compare the raw models against the glossary-assisted results. The glossary preserves known expressions such as דירה בתחתונים. It translates surrounding fragments separately, which can affect grammar. A fluent reviewer should check the result.
 5. Compare differences and save votes or notes in an export before leaving the page. Local exports can contain sensitive text. Keep them out of version control. **Paste result** can compare outside results or human references without downloading models.
 
@@ -16,17 +16,35 @@ The browser fetches Transformers.js from jsDelivr and model files from Hugging F
 
 This is a private evaluation. [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) is for noncommercial research. Review each model’s license before any public or commercial rollout.
 
+## Review a switch without losing the surrounding talk
+
+In the authorized Paltiel excerpt, the speaker moves from English into Yiddish for just a few words. To repeat the test, use the 59.35-second cut in [the recording notes](./ROADMAP.md#what-we-learned-from-sofer). Times are relative to the selected file. Mark the return to English as well as the switch to Yiddish.
+
+1. Choose English, open **Mark language switches**, and pause at each boundary. Choose a language and press **Add at playhead**, or enter these two lines manually.
+
+   ```text
+   0:06.66 yi
+   0:08.30 en
+   ```
+
+2. Compare Whisper Base with **Base + Yiddish**. Both use the marks. The second column runs the Yiddish specialist only on the marked Yiddish interval. Allow about 836 MB of model downloads on the first run. Use **Paste result** in both columns to review existing text without any model downloads. Leave an empty line for a missed passage.
+3. Select the time to replay a passage. Under **Review transcript**, type what you hear or start from a draft. Keep the original language, the speaker’s negation and any quotation. **Hold** anything unclear. A correction needs a fresh **Confirm**. Review prompts are clues and can be wrong. Silence from the checker never certifies a caption.
+4. Choose **Translate confirmed passages**. Preserve the line breaks to keep audio alignment. A mixed-language transcript can target the main language too. For instance, choosing English keeps the English lines verbatim while translating the Yiddish passage. **Detach timing** makes a plain text copy. The original comparison stays in the tab.
+5. Confirm or hold translations independently. **Export → Confirmed WebVTT** includes confirmed timed lines from this comparison only. All other intervals stay blank. JSON, CSV and readable text are private review records that also contain raw and held material. Saving a review grants no training permission. Keep listener explanations in the notes.
+
+A marker can also divide two passages of the same language. The player uses the recording clock, including fractions of a second. Longer intervals are still divided near pauses. The timing applies to whole passages. Individual words have no timestamps. Use [the test results](./ROADMAP.md#reviewing-language-switches) to see where the approach helped and where it still failed.
+
 ## Look up an expression
 
 Open [Glossary](https://770translation.com/#glossary) in the lab or select a match below the shared transcript. Try `Diro b’Tachtoinim`, `דירה בתחתונים` or `פֿאַרברענגען`. Choose a source to narrow the results. Expand **Spellings and sources** to check the original term. **Download JSON** saves the whole dictionary without any recording, transcript or review notes.
 
-Glossary protection applies during translation. It keeps the short caption separate from the longer explanation. A **Check context** match stays in the original sentence for the translation engine. Try `עבודה` next to `עבודה שבלב`. The first may refer to a job, while the full expression refers to prayer. Compare with protection off and review both readings in context. The glossary does not rewrite speech recognition results.
+Glossary protection applies during translation. It keeps the short caption separate from the longer explanation. A **Check context** match stays in the original sentence for the translation engine. Try `עבודה` next to `עבודה שבלב`. The first may refer to a job, while the full expression refers to prayer. Compare with protection off and review both readings in context. The glossary does not rewrite speech recognition results. Check a possible joined or misspelled דירה בתחתונים against the audio. Verify the spoken chapter number independently before confirming it. A punctuated number following a chapter marker can be rendered in English digits, so קאפיטל קי״ט gives 119 and קאפיטל קפ״ט gives 189. No number is inferred from the title.
 
 ### Maintaining the glossary
 
 Edit [dist/glossary.json](./dist/glossary.json) and increment its version. Each entry has short captions (`en`, `he`, `yi`), an Ashkenazi spelling, aliases, original explanations in `sense`, source headwords and, for the Jewish Knowledge Base, the index letter. Look up a term in the linked source to check its sense. Use a separate note for editorial advice. Do not fold an interpretation or a biographical detail into a spoken line.
 
-Begin with `protect` set to false. Enable it only when substituting the caption preserves the meaning. Add ambiguous variants to `reviewForms` and words that should only appear in search to `lookupOnly`. Keep each normalized form unique. Run `node scripts/render-glossary.mjs` to refresh the [readable glossary](./GLOSSARY.md), then `npm test`. Include both the data and its rendered page in the same commit.
+Begin with `protect` set to false. Enable it only when substituting the caption preserves the meaning. Add ambiguous variants to `reviewForms` and words that should only appear in search to `lookupOnly`. Use `isolated` for fragments that require their own passage. Keep each normalized form unique. Run `node scripts/render-glossary.mjs` to refresh the [readable glossary](./GLOSSARY.md), then `npm test`. Include both the data and its rendered page in the same commit.
 
 ## Development
 

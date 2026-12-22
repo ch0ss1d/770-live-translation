@@ -36,17 +36,23 @@ flowchart TD
   V --> E["Download JSON, CSV or text"]
 ```
 
-These operations run in the browser. The app runs the engines sequentially in separate web workers to conserve memory. Their results appear side by side. The interface allows pasting an outside result in either column. A review can be exported after transcription alone.
+These operations run in the browser. The app runs the engines sequentially in separate web workers to conserve memory. Their results appear side by side. The interface allows pasting an outside result in either column. A reviewer can mark transitions in the recording, keep a corrected line alongside both outputs, hold an uncertain passage and export confirmed timed captions. A review can be exported after transcription alone.
 
 | Stage | Current choices | How to extend |
 | --- | --- | --- |
 | Input | Local browser-decodable audio or video, up to 100 MB | Add another input that produces ordered, timed audio samples |
-| Speech recognition | Whisper Tiny, Whisper Base, optional Yiddish Whisper, pasted output | Add the model to the registry and implement the same segment-to-text interface |
+| Speech recognition | Whisper Tiny, Whisper Base, Yiddish Whisper, Base + Yiddish on marked passages, pasted output | Add the model to the registry and implement the same segment-to-text interface |
 | Terminology | [Shared glossary](./GLOSSARY.md) with English, Hebrew and Yiddish explanations. The comparison can protect selected forms or show them for review. | Have fluent reviewers confirm meanings and variants on new speakers. |
 | Translation | M2M-100, NLLB-200, pasted output | Map language codes inside the adapter and emit one result per segment |
-| Evaluation | Synchronized playback, text differences, A/B vote, notes and exports | Compare against human references and track errors by language and term |
+| Evaluation | Bounded replay, wording checks, corrections, hold and confirmation, WebVTT and review exports | Compare against human references and track errors by language and term |
 
 **Example.** If a speaker says “Dirah b’Tachtonim,” a correct transcript should preserve דירה בתחתונים. In Chassidus the expression refers to making a home for Hashem in this lower, physical world. The glossary keeps the phrase intact. The longest matching phrase wins. A context-sensitive form such as עבודה stays in its sentence. A longer expression such as עבודה שבלב can be protected independently. Only short caption forms enter the translation. The explanations and source links stay in the review interface. It cannot recover an expression the speech model missed. Protecting terms splits the surrounding text into fragments and can affect grammar. Compare both glossary settings and have a knowledgeable speaker review the results.
+
+### Passage timing and correction
+
+The cue planner turns absolute times into 16 kHz sample indices. It validates the ordered list and applies the existing pause detector inside each interval. A leading cue can override the default language. The two columns share those exact intervals. A single Yiddish model rejects mixed clips. Base + Yiddish groups the indices by engine, disposes one worker before loading the next and restores results at their original indices.
+
+Reviewers compare drafts before editing a separate text field. The checks look for specific differences such as negation, chapter numbers, repeated loops, quote marks and glossary terms. They cannot determine who spoke or recover a missing quotation. A confirmed passage retains its source language and timing during translation. Both engines skip translation when the passage is already in the target language. A change of the source language selector overrides the per-line languages. The two review stages have independent approvals. Only confirmed timed lines from the selected run enter WebVTT. All comparison records remain local and separate from training permission.
 
 ### What we have verified
 
@@ -83,6 +89,9 @@ The app has no server-side recording store or remote inference API. The browser 
 | [dist/core.mjs](./dist/core.mjs) | Model registry, language codes, segmentation, translation and word alignment |
 | [dist/glossary.json](./dist/glossary.json) · [matcher](./dist/glossary.mjs) | Versioned data shared by the UI and translation workers. The owner gate covers both assets. |
 | [tests/glossary.test.mjs](./tests/glossary.test.mjs) | Checks references, form collisions, RTL text, date punctuation and contextual exceptions |
+| [dist/timing.mjs](./dist/timing.mjs) | Manual cue validation and interval boundaries |
+| [dist/fidelity.mjs](./dist/fidelity.mjs) | Chapter notation, review prompts and confirmed subtitle selection |
+| [tests/fidelity.test.mjs](./tests/fidelity.test.mjs) · [tests/timing.test.mjs](./tests/timing.test.mjs) | Phrase and timing regression tests, including counterexamples |
 | [dist/engine.js](./dist/engine.js) | Browser inference, progress and output for each segment |
 | [cloudflare/worker.mjs](./cloudflare/worker.mjs) | Domain, signature and session checks, protected assets |
 | [cloudflare/private-gateway.mjs](./cloudflare/private-gateway.mjs) | Separately deployed sign-in handoff |

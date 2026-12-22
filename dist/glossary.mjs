@@ -80,8 +80,12 @@ export function parts(text){
   }
   if(!match)continue
   const start=words[i].start,end=words[match.last].end
+  // בכל יום ראשון means every Sunday. Do not protect בכל יום as a daily frequency here.
+  if(match.term.en==='Every day'&&words[match.last].key==='יום'&&
+     /^[ \t־-]+(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|ששי|שבת|[א-ו][׳’'])(?![א-ת])/u.test(text.slice(end)))continue
   if(start>offset)result.push({text:text.slice(offset,start)})
-  result.push({text:text.slice(start,end),term:match.term,protect:match.protect})
+  const isolated=i===0&&match.last===words.length-1
+  result.push({text:text.slice(start,end),term:match.term,protect:match.protect&&(!match.term.isolated||isolated)})
   offset=end
   i=match.last
  }

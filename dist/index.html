@@ -43,11 +43,27 @@
       <button class="speed" id="speed" title="Playback speed" aria-label="Playback speed">1×</button>
     </div>
     <div class="options">
-      <label>Start at <input type="text" id="start" aria-label="Start time in minutes and seconds" value="0:00" maxlength="8" spellcheck="false"></label>
+      <label>Start at <input type="text" id="start" aria-label="Start time in minutes and seconds" value="0:00" maxlength="12" spellcheck="false"></label>
       <button class="link" id="here">Use playhead</button>
       <label>Clip length <select id="clip"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option><option value="0">To end</option></select></label>
       <span id="bounds"></span>
     </div>
+    <details id="cuePanel">
+      <summary>Mark language switches <span id="cueCount"></span></summary>
+      <p>Pause at a switch, choose the new language and add a cue. Mark the return too. The first passage uses the spoken language selected below.</p>
+      <div class="cueTools">
+        <div class="choices">
+          <select id="cueLang" aria-label="New spoken language">
+            <option value="yi">Yiddish</option><option value="he">Hebrew</option><option value="en">English</option>
+          </select>
+          <button class="outline" id="addCue">Add at playhead</button>
+        </div>
+        <label>Recording time and language
+          <textarea id="cues" rows="2" maxlength="4096" spellcheck="false" placeholder="0:06.66 yi&#10;0:08.3 en"></textarea>
+        </label>
+      </div>
+      <small>One per line · yi Yiddish · he Hebrew · en English. Use the same language again to split a passage for review.</small>
+    </details>
   </section>
 
   <section id="work" aria-label="Engine comparison">
@@ -64,6 +80,7 @@
     <section id="source" class="panel" hidden>
       <div class="flex"><label for="sourceText">Shared transcript</label><div id="use" class="choices"></div></div>
       <textarea rows="3" dir="auto" id="sourceText" maxlength="16000" placeholder="Paste or type a transcript, or use one from Transcription. Both engines will receive the same text."></textarea>
+      <small id="sourceInfo" hidden></small>
       <div class="flex sourcefoot"><label class="check"><input type="checkbox" id="protect" checked>Protect glossary terms</label><span id="matches"></span></div>
       <div id="hints"></div>
     </section>
@@ -75,6 +92,10 @@
     <section id="review" hidden>
       <div class="flex tools"><h2>Review results</h2><div class="choices"><label class="check"><input type="checkbox" id="diff" checked>Highlight differences</label><button id="export" class="outline"><i data-i="download"></i>Export</button></div></div>
       <div id="summary" class="columns"></div>
+      <div id="reviewActions" class="flex" hidden>
+        <span id="reviewCount" role="status"></span>
+        <button id="useReviewed" class="smallbtn">Translate confirmed passages</button>
+      </div>
       <div id="results"></div>
       <div class="panel verdict" id="verdict">
         <div class="flex"><strong>Which result is more faithful?</strong><div id="voting" class="choices"></div></div>
