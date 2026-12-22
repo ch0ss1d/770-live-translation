@@ -121,7 +121,7 @@ if __name__ == '__main__':
         assert has(norm('קי"ט'), CHECK['braun']['number'])
         assert not has(norm('hisgalus'), CHECK['tanya']['exile'])
         stub={'sent_ms':1000,'events':[[a,0,a==900,'he',s,0,550,True] for a,s in [(350,'דירה בתחתונים'),(510,'בית'),(900,'דירה בתחתונים')]]}
-        assert score('tanya',stub)['stable_ms']=={'quote':900}
+        assert score('tanya',stub)['stable_ms']=={'quote':900, 'dirah':900, 'tachtonim':900}
         print('Offline marker checks passed')
     else:
         seen=set()
