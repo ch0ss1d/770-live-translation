@@ -1,17 +1,60 @@
 # 770 Translation · Should we train our own AI model?
 
-**December 22, 2026 · Keep testing existing models with a fluent reviewer.** Hold off on training a model or publishing unattended captions. Even a smooth translation can omit the Rebbe, change a chapter number or reverse the point of a Yiddish expression.
+**December 23, 2026 · Keep testing existing models with a fluent reviewer.** Hold off on training a model or publishing unattended captions. Even a smooth translation can omit the Rebbe, change a chapter number or reverse the point of a Yiddish expression.
 
 Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, even when a speaker changes language mid-sentence. Two separate decisions matter. Can the system hear the words accurately in a crowded room? Can it translate their meaning quickly enough for a listener to follow?
 
 | Task | What we would use for the next test | What remains uncertain |
 | --- | --- | --- |
-| Recorded Hebrew | ivrit.ai Hebrew Whisper Large V3 as the baseline | It made the fewest edits on the scored clip but dropped the reference to the Rebbe. |
-| Recorded Yiddish and mixed speech | Start with Sofer for the Yiddish kapitel and Gemini Transcribe 1 for English drafts. Compare with Yiddish specialists on short switches. | Only Sofer clearly caught 119 on the Braun excerpt. Gemini skipped a key Yiddish idiom. We need new speakers and real hall noise. |
+| Recorded Hebrew | Keep ivrit.ai Hebrew Whisper Large V3 as the local baseline. Compare MAI-Transcribe-2.5 for recorded speech. | Both made two word edits on the 770 clip and missed the reference to the Rebbe. |
+| Recorded Yiddish and mixed speech | Start with Sofer for the Yiddish kapitel. Compare MAI with a Yiddish specialist on short switches. | Only Sofer clearly caught 119 on Braun. MAI caught Paltiel’s negation in context and lost it in isolation. |
 | Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
 | Live captions | Try short, stable phrases with reviewer approval and a parallel Yiddish specialist. | AssemblyAI produced early drafts but took 40–69 seconds to finalize the first segment on the longer clips. We still need to time approved translations on screen. |
 
-[AssemblyAI results](#assemblyai-stt-37) · [Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+[MAI 2.5](#mai-transcribe-25) · [Deepdub](#deepdub-chorus) · [AssemblyAI results](#assemblyai-stt-37) · [Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+
+## December 23 results
+
+**Keep the surrounding speech when the language changes.** In one mixed-language passage, the model lost the negation when it heard only the Yiddish words. The same model captured it in an eight-second excerpt. For the next live rehearsal, compare a short excerpt and a longer one in parallel. Let the reviewer resolve disagreements before a name, number, negation or source reaches the screen.
+
+### MAI-Transcribe-2.5
+
+We tested [Microsoft’s recorded model](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe) through [Stream](https://getstream.io/agents/with/microsoft/). The [same four recordings](#what-we-learned-from-sofer) totaled 196.37 seconds at their original speed. Only Zeira came from the 770 event. Each file ran once without hints and once with the [same 36 glossary entries](https://github.com/ch0ss1d/770-live-translation/blob/29c8653f57d0b71c1867b33f64885d7e8214f9ce/scripts/streaming/compare.py) used for AssemblyAI. Each response supplied a single language label. There is no evidence here of reliable switch detection within a sentence.
+
+| Recording | What a listener would get | What still needs review |
+| --- | --- | --- |
+| Zeira · Hebrew | Both runs preserved the travel plans, Yerushalayim and both לחיים toasts. Each had **2 edits against 16 words**, tying ivrit.ai Large on this clip. | Both missed the Rebbe in והרבי בראשנו (“with the Rebbe leading us”). One edit reflects a false start smoothed in the reference. Never infer the missing name from בראשנו alone. |
+| Braun · Yiddish | Both labeled it German. The Rebbe’s kapitel and daily recitation were recognizable. The connection to the Rebbe was clearer with hints. | The final syllables resembled the chapter number. Neither run established קי״ט (119) unambiguously. Hold the number for review. |
+| Paltiel · mixed | Both labeled it English and retained a phonetic version of שפילט זיך נישט ארום, including **נישט**. Here the Rebbe “doesn’t fool around.” The hints helped Yom Tov and Lubavitch. | Both weekdays were recognizable by sound. The word “every” was fragmentary. Check the whole joke about every Monday and Thursday being a Yom Tov. |
+| Tanya 36 · English and Loshon Kodesh | Both labeled it English. The speaker’s explanation conveyed the dwelling in the lower realms. Hints improved Hisgalus, Nefesh HaBehamis and Shechinah. | The words around דירה בתחתונים ran together in transliteration. The explanation cannot certify the quotation. Both full-glossary trials named the wrong source. |
+
+**The glossary introduced a source error.** Without hints the Tanya transcript identified Midrash Tanchuma. With all 36 hints it gave Chanukah in place of Tanchuma twice. Removing only “Chanukah Gelt” restored Tanchuma in both trials and kept the three terminology improvements. We never supplied Tanchuma. This one recording supports testing smaller, topic-specific lists and checking for parts of irrelevant phrases as well as complete phrases.
+
+**How much context helped?** We tested each cut with automatic detection, once without hints and once with the reduced 35-term list. Offsets are seconds within the published test excerpts.
+
+| Recording | Short cut | Eight-second cut |
+| --- | --- | --- |
+| Zeira | 4.10–5.95 · missed the Rebbe | 0–8 · still missed the Rebbe |
+| Braun | 7.45–12 · unclear number | 4–12 · still unclear |
+| Paltiel | 6.66–8.30 · both lost the idiom. The labels were German without hints and Hebrew with hints. | 2–10 · both retained the negated idiom phonetically and labeled the file English. |
+| Tanya | 100.20–104.20 · labeled Hebrew. Recognized בתחתונים but garbled the words before it. | 98–106 · labeled English. The quotation was phonetically recognizable. Verify its exact wording. |
+
+The Paltiel window includes 1.70 seconds after the phrase ends. A live test must count that delay. The eight main full-file calls took a median **7.50 seconds after starting the upload command**, including process startup and network time. These file tests measure neither time to first caption nor translation delay. Microsoft lists [MAI-Transcribe-2-Streaming](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe-2-streaming) separately. It was not tested.
+
+<details>
+<summary>Method and checks</summary>
+
+- All 27 completed responses identified Microsoft MAI-Transcribe-2.5. We used the Stream US guest trial with free credit, CLI 1.31.0, inline recording transcription, verbatim mode, automatic language detection and a single model target. No fallback model, translation or voice generation. The [model card](https://microsoft.ai/pdf/MAI-Transcribe-2.5-Model-Card-Memo.pdf) includes English and Hebrew among 65 languages. Yiddish is unlisted.
+- The [27 checks](https://github.com/ch0ss1d/770-live-translation/blob/29c8653f57d0b71c1867b33f64885d7e8214f9ce/scripts/streaming/mai_checks.csv) cover eight full-file comparisons, three additional source-name checks, eight short cuts and eight longer cuts. The [offline audit](https://github.com/ch0ss1d/770-live-translation/blob/29c8653f57d0b71c1867b33f64885d7e8214f9ce/scripts/streaming/mai_audit.py) verifies the model, durations, labels and selected wording against private responses. The source and phonetic checks were added after reviewing results. They describe these examples only. Spelling matches cannot certify meaning.
+- Only the full Zeira file was scored against the [earlier 16-word Hebrew reference](#which-models-should-we-try-first). The other checks use the existing listening notes. These examples still need independent fluent review. No raw audio or provider transcripts are in the repository.
+
+</details>
+
+### Deepdub Chorus
+
+**Access blocked, no score.** The [real-time API](https://docs.deepdub.ai/api-reference/stt/realtime) offers provisional and final words and automatic language detection per utterance. Its 22 listed languages include Hebrew and English. Yiddish is unlisted. Translation requires a separate step.
+
+The public trial returned HTTP 403 before it accepted audio on the US endpoint, including in the [1× replay job](https://github.com/ch0ss1d/770-live-translation/actions/runs/51500036647). The EU endpoint returned HTTP 404 locally. The official file demo could not open the connection with Zeira selected. No speech was scored. Verify working free speech-to-text access before replaying the clips. Measure delay to stable, correctly translated phrases as well as the first provisional word.
 
 ## December 22 results
 
@@ -379,10 +422,10 @@ Fine-tune speech recognition if recurring errors persist in the audio-to-text st
 
 ## Roadmap
 
-1. **Complete** — Private comparison lab, [automatic switch pilot and caption rehearsal](#automatic-language-switches-and-screen-rehearsal), early Hebrew and Yiddish comparisons, four-clip trials with Sofer, Gemini and Gladia, [local speech tests and glossary checks in all six translation directions](#december-22-results).
+1. **Complete** — Private comparison lab, [automatic switch pilot and caption rehearsal](#automatic-language-switches-and-screen-rehearsal), early Hebrew and Yiddish comparisons, four-clip trials with Sofer, Gemini and Gladia, [local speech tests and glossary checks in all six translation directions](#december-22-results), and [MAI context and source-name checks](#december-23-results).
 2. **Next** — Keep the four excerpts for repeat checks. Have fluent reviewers time-align a separate 30–60 minute set with new speakers and a cleared Yiddish passage from 770. Score meaning in all six directions and measure time to stable translations during replay at speaking speed.
 3. **In review** — Test the [timed correction and hold workflow](#reviewing-language-switches) with fluent speakers. A private review grants no permission for training.
-4. Test glossary and context changes on new speakers. Fine-tune only if specific errors persist and the new model improves the independent evaluation.
+4. Test topic-specific glossary lists and overlapping audio windows on new speakers. Check for invented citations, partial matches to unrelated hints and lost negations. Fine-tune only if specific errors persist and the new model improves the independent evaluation.
 5. Pilot supervised captions on a permitted feed from 770. Use the results to decide whether unattended captions are appropriate.
 6. Evaluate spoken translation once listeners can reliably follow the text.
 
