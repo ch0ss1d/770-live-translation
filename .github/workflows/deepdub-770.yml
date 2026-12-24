@@ -1,0 +1,76 @@
+name: Deepdub Chorus public trial at normal speed
+on:
+  push:
+    branches: [eval/mai-deepdub-770-20261223]
+    paths: [.github/workflows/deepdub-770.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == 'fdce97957a3db3c4228786a044e24fdb0c42a408' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the audio in a separate, credential-free container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/clips"
+          docker run --rm --volume "$RUNNER_TEMP/clips:/clips" \
+            --volume "$PWD/scripts/streaming/inputs.py:/inputs.py:ro" \
+            debian:trixie-slim sh -ec '
+              apt-get -qq update
+              DEBIAN_FRONTEND=noninteractive apt-get -qq -y --no-install-recommends install ca-certificates ffmpeg python3 > /dev/null
+              ffmpeg -version | head -1
+              python3 -I /inputs.py /clips
+              chown -R "$1" /clips
+            ' sh "$(id -u):$(id -g)"
+      - name: Install pinned streaming library and run offline checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          echo 'websockets==16.0 --hash=sha256:9b5aca38b67492ef518a8ab76851862488a478602229112c4b0d58d63a7a4d5c --hash=sha256:1637db62fad1dc833276dded54215f2c7fa46912301a24bd94d45d46a011ceec' > "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          cd scripts/streaming
+          "$RUNNER_TEMP/venv/bin/python" -m unittest -v
+          "$RUNNER_TEMP/venv/bin/python" markers.py --check
+      - name: Time automatic detection with and without vocabulary hints
+        shell: bash
+        timeout-minutes: 11
+        run: |
+          set -euo pipefail
+          ulimit -c 0
+          umask 077
+          trap 'rm -rf "$RUNNER_TEMP/clips"' EXIT
+          cat > "$RUNNER_TEMP/review.pem" <<'PUBLIC_CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEKTCCApGgAwIBAgIUdjlpqkVwHWdewSNvSXQj2wC5UUIwDQYJKoZIhvcNAQEL
+          BQAwJDEiMCAGA1UEAwwZUHJpdmF0ZSB0cmFuc2NyaXB0IHJldmlldzAeFw0yNjEy
+          MjQwMzIyNDBaFw0yNjEyMjcwMzIyNDBaMCQxIjAgBgNVBAMMGVByaXZhdGUgdHJh
+          bnNjcmlwdCByZXZpZXcwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCh
+          PozfhHVwsAnX0F8NIbdbdcpkTYafwXlvZQhEpL9WdtzfxDxCwi/SX4cQvFGP6ZxD
+          BezQVj0unqE2GttlgQt9EtYY69k4kwxXlWJLuT2JkzJ6/3Z22jS6lLCcoTUYCEyL
+          6SAkFeq3Et0KHBY8E8nyCDhN9aFvCY2Kwz+UEXAN/xDGD4KvsEp1u3Ahjn3+4iWW
+          NR/aU3lyD1n6t7SgB4JupvG77QicQyn//omThbe3KqXliQTmjyYejaZox3aIqKwL
+          NKBzp4Q0+59i1Q1hNBmHfT3B1ZmQBIKRNHXsfo2Fc1sXmVkfjuDXO4zGfhobYhQh
+          tcb/mylrQFhMnCwj3qTyPRDRNHOiGZN/RCBgw/4AV1dhaPBmDqfVTcs5COXp6xvC
+          vEBovdxxjlPLPAGmuV3RIhpvFKS9SAV3pfZs1Bty37Jb1CA+g9+AyUSGC0CCTZd0
+          K/SSg6bNCPL0LR1uT5vbsiDDAOi7NvRI8rnSdmaIx7CbZRLVfkq6Fga3kFuoh8UC
+          AwEAAaNTMFEwHQYDVR0OBBYEFHIGDnhcsdGfwjWEASpJFj/DPOsqMB8GA1UdIwQY
+          MBaAFHIGDnhcsdGfwjWEASpJFj/DPOsqMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZI
+          hvcNAQELBQADggGBAJBTHYSzxHDNTaErjRsMh5C7ilIH0hx+VbFlaCWVzxHLEvNC
+          bPncNvy7/Kw3EkWS0e0qIgXJl+TGdV8UBz5G0MuYJulvjB+k1ItUXPakuEf+6jq0
+          Mm458g9pyxzpTfVP0KTl6D2Vzv0hV8CHZnpsFivl8izhkJlTuBvQ01rZ4rOWgChP
+          zZbjk3EK5uchZ5qc96C8kmUwuQ9jiJTCVjumq4CZa0LRGq5aRAHYi/bOpVuwYHNl
+          K9pM9L39jjpTJMs/ZJXfR7lpkmdcuvA3iAzfeLy4gNaoY46TOy1dMX35R5DYW4C9
+          HsBQ6x/qUUzA+sXAgablDCVb2hH/JGw4OHlnInNKqJWMVh8ahby+Lg4YEgmwapM7
+          91KGyckBDquCNvrmD5okALz0XaUybjK/Vme5kSrNVqJttFk+egr7xygo1pBoUATd
+          SQSpM82CTmz4iYmBF8u8lp//bNw6g9OecJdJ//7jD8jHaJc/WkJtOz3HTDr+tzB5
+          G3sFun09O8bIGLuv9A==
+          -----END CERTIFICATE-----
+          PUBLIC_CERT
+          "$RUNNER_TEMP/venv/bin/python" -u scripts/streaming/deepdub.py "$RUNNER_TEMP/clips" "$RUNNER_TEMP/review.pem"
