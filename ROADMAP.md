@@ -11,11 +11,27 @@ Our goal is to let someone follow a farbrengen in English, Hebrew or Yiddish, ev
 | Translation | Keep glossary protection on for reviewed terms. Compare clean text and raw transcripts separately. | Protection preserved the exact term on clean examples. A missing letter in a transcript can prevent a match, and the surrounding sentence can still change meaning. |
 | Live captions | Try short, stable phrases with reviewer approval and a parallel Yiddish specialist. | AssemblyAI produced early drafts but took 40–69 seconds to finalize the first segment on the longer clips. We still need to time approved translations on screen. |
 
-[MAI 2.5](#mai-transcribe-25) · [Deepdub](#deepdub-chorus) · [AssemblyAI results](#assemblyai-stt-37) · [Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
+[Live replay status](#live-replay-access-and-timing) · [MAI 2.5](#mai-transcribe-25) · [Deepdub](#deepdub-chorus) · [AssemblyAI results](#assemblyai-stt-37) · [Streaming comparison](#normal-speed-streaming-comparison) · [December 22 results](#december-22-results) · [Hebrew scores](#which-models-should-we-try-first) · [Next tests](#what-to-test-next) · [Model shortlist](#shortlist-for-the-next-comparison) · [Roadmap](#roadmap)
 
 ## December 23 results
 
 **Keep the surrounding speech when the language changes.** In one mixed-language passage, the model lost the negation when it heard only the Yiddish words. The same model captured it in an eight-second excerpt. For the next live rehearsal, compare a short excerpt and a longer one in parallel. Let the reviewer resolve disagreements before a name, number, negation or source reaches the screen.
+
+### Live replay access and timing
+
+**No new live accuracy or latency scores.** We verified the [four original recordings](#what-we-learned-from-sofer) and rehearsed both audio formats locally at 1×. The three services have **zero completed streams out of four planned per model**. No service returned a transcript. They do not change the [earlier streaming comparison](#normal-speed-streaming-comparison).
+
+| Target | What happened | Next free test |
+| --- | --- | --- |
+| [Microsoft MAI-Transcribe-2-Streaming](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe-2-streaming) | Stream accepted the single-model configuration. All four session starts returned `model_failed` before the audio stage. These were connection attempts, not one replay per clip. All four usage entries showed zero cost. | Request the exact [Microsoft streaming model](https://docs.livekit.io/agents/models/stt/) on LiveKit Build. The recorded 2.5 results below are separate. |
+| [OpenAI GPT-Live-Transcribe](https://docs.livekit.io/agents/models/stt/openai/) | No credential with confirmed free access was available. No inference request was made. | Use the same free Build project. Send the 24 kHz version with the same segment boundaries as Microsoft. |
+| [Deepdub Chorus](#deepdub-chorus) | The public trial returned HTTP 403 again on the first connection. The connection failed before the first Zeira block. | Confirm free real-time speech recognition on a region-matched account key, or retry once the public trial works. |
+
+**Local check.** Zeira (9.18 s), Braun (12.00 s), Paltiel (59.35 s) and Tanya 36 (115.84 s) total 196.37 seconds. We checked the original 16 kHz PCM hashes, resampled locally to 24 kHz and verified both streams byte for byte against their corresponding inputs. The two audio formats had identical timing boundaries, with 1,964 blocks and 26 simulated requests to finalize a segment per pass. Each file finished within 9 ms of its original length in the corrected rehearsal. The [replay code](https://github.com/ch0ss1d/770-live-translation/blob/0777d2b5058c1dedfc785e553f61ed30c36bafe4/scripts/streaming/LIVE.md) sends roughly 100 ms at a time. This measures local pacing only. The separate [offline tests](https://github.com/ch0ss1d/770-live-translation/actions/runs/51503528891) check audio framing, model mismatches, draft corrections and incomplete streams.
+
+**Free allowance.** On the [published LiveKit rates](https://livekit.com/pricing), one pass per model should use about $0.09 total in included credits for Microsoft and OpenAI. Confirm the [Build hard cap](https://docs.livekit.io/deploy/admin/quotas-and-limits/) and remaining allowance before running. Use the same test project's `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. The separate `DEEPDUB_API_KEY` requires free Chorus access. Configure values only in Actions secrets. Keep recordings, credentials and raw transcripts out of Git.
+
+When access works, measure the first draft, the first final segment and the delay until a correct translation can stay on screen. Count missed names, chapter numbers, negations and quotations separately. The client requests finalization for Microsoft and OpenAI after a pause or roughly ten seconds. Chorus finalizes individual words. Compare complete phrases on the same audio clock.
 
 ### MAI-Transcribe-2.5
 
@@ -39,7 +55,7 @@ We tested [Microsoft’s recorded model](https://learn.microsoft.com/en-us/azure
 | Paltiel | 6.66–8.30 · both lost the idiom. The labels were German without hints and Hebrew with hints. | 2–10 · both retained the negated idiom phonetically and labeled the file English. |
 | Tanya | 100.20–104.20 · labeled Hebrew. Recognized בתחתונים but garbled the words before it. | 98–106 · labeled English. The quotation was phonetically recognizable. Verify its exact wording. |
 
-The Paltiel window includes 1.70 seconds after the phrase ends. A live test must count that delay. The eight main full-file calls took a median **7.50 seconds after starting the upload command**, including process startup and network time. These file tests measure neither time to first caption nor translation delay. Microsoft lists [MAI-Transcribe-2-Streaming](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe-2-streaming) separately. It was not tested.
+The Paltiel window includes 1.70 seconds after the phrase ends. A live test must count that delay. The eight main full-file calls took a median **7.50 seconds after starting the upload command**, including process startup and network time. These file tests measure neither time to first caption nor translation delay. Microsoft lists [MAI-Transcribe-2-Streaming](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe-2-streaming) separately. Its [streaming test](#live-replay-access-and-timing) stopped before transcription.
 
 <details>
 <summary>Method and checks</summary>
