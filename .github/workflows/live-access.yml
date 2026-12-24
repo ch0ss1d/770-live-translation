@@ -1,0 +1,21 @@
+name: Check free speech test prerequisites
+on:
+  push:
+    branches: [eval/mai-deepdub-770-20261223]
+    paths: [.github/workflows/live-access.yml]
+permissions: {}
+jobs:
+  access:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '29c8653f57d0b71c1867b33f64885d7e8214f9ce' && github.run_attempt == 1
+    timeout-minutes: 2
+    steps:
+      - name: Report presence only, without passing credentials to the shell
+        env:
+          OPENAI_READY: ${{ secrets.OPENAI_API_KEY != '' }}
+          DEEPDUB_READY: ${{ secrets.DEEPDUB_API_KEY != '' }}
+          GATEWAY_READY: ${{ secrets.AI_GATEWAY_API_KEY != '' }}
+        run: |
+          echo "Direct OpenAI configured: $OPENAI_READY"
+          echo "Direct Deepdub configured: $DEEPDUB_READY"
+          echo "AI Gateway configured: $GATEWAY_READY"
