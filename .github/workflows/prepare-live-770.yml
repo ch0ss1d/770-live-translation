@@ -1,0 +1,38 @@
+name: Offline live transcription checks
+on:
+  push:
+    branches: [eval/mai-deepdub-770-20261223]
+    paths: [.github/workflows/prepare-live-770.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '69719d1fcf3dfcb72308dfc9305eabd7f0b025a1' && github.run_attempt == 1
+    timeout-minutes: 4
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check for LiveKit project settings without retrieving credentials
+        env:
+          HAS_KEY: ${{ secrets.LIVEKIT_API_KEY != '' }}
+          HAS_SECRET: ${{ secrets.LIVEKIT_API_SECRET != '' }}
+          HAS_CHORUS: ${{ secrets.DEEPDUB_API_KEY != '' }}
+        run: |
+          echo "LiveKit key available: $HAS_KEY"
+          echo "LiveKit secret available: $HAS_SECRET"
+          echo "Deepdub available: $HAS_CHORUS"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test framing and recognition event handling without provider calls
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -qq update
+            sudo apt-get -qq -y --no-install-recommends install ffmpeg
+          fi
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          echo 'websockets==16.0 --hash=sha256:9b5aca38b67492ef518a8ab76851862488a478602229112c4b0d58d63a7a4d5c --hash=sha256:1637db62fad1dc833276dded54215f2c7fa46912301a24bd94d45d46a011ceec' > "$RUNNER_TEMP/requirements.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          cd scripts/streaming
+          "$RUNNER_TEMP/venv/bin/python" -m unittest -v
+          "$RUNNER_TEMP/venv/bin/python" markers.py --check
