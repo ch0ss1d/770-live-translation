@@ -1,4 +1,4 @@
-name: Offline live transcription checks
+name: Check all three live transcription clients
 on:
   push:
     branches: [eval/mai-deepdub-770-20261223]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   check:
-    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == '69719d1fcf3dfcb72308dfc9305eabd7f0b025a1' && github.run_attempt == 1
+    if: github.repository == 'ch0ss1d/770-live-translation' && github.event.before == 'cfabdeed82c91f93551589bc1573345a7f116d09' && github.run_attempt == 1
     timeout-minutes: 4
     runs-on: ubuntu-24.04
     steps:

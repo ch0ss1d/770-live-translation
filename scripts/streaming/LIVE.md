@@ -9,7 +9,7 @@ Use only the four cleared speech excerpts. Follow the input preparation in [the 
 From this directory with Python 3.12, FFmpeg and websockets 16.0 installed, run the following commands. Set PCM_DIR to the private directory first.
 
 ```bash
-python -m unittest -v test_live_1x
+python -m unittest -v test_live_1x test_chorus_check
 python live_1x.py "$PCM_DIR"
 ```
 
@@ -31,4 +31,12 @@ The TIMING lines show elapsed milliseconds from the start of replay to the first
 
 ## Deepdub Chorus
 
-The [public trial](https://docs.deepdub.ai/api-reference/stt/realtime) uses its own real-time WebSocket. The earlier [trial script](./deepdub.py) uses only the published demo credential and requires a separate local recipient certificate. It cannot use a personal key. Before any private-key run, confirm that the key covers streaming speech-to-text at zero cost and use its assigned region. Do not substitute a voice generation trial.
+The [public trial](https://docs.deepdub.ai/api-reference/stt/realtime) uses its own real-time WebSocket. Run one unhinted pass with automatic language selection and no translation. The public mode uses the demo credential from the official documentation. A failed connection stops that test immediately.
+
+```bash
+python chorus_check.py --public-trial us "$PCM_DIR"
+```
+
+For an account key, first confirm that its allowance covers streaming speech-to-text at zero cost. A voice generation trial does not establish access. Supply DEEPDUB_API_KEY privately and run `python chorus_check.py --confirmed-free-key us "$PCM_DIR"` instead, replacing `us` with `eu` for a European key. Chorus finalizes words and detects its own turn boundaries. Its first final word and another model’s first complete segment measure different things.
+
+Neither test is enabled by adding repository secrets. Trigger a reviewed run only after verifying free credits. Report unavailable models separately from recognition errors.
